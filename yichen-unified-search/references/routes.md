@@ -117,20 +117,22 @@ API Key 只从 `FIRECRAWL_API_KEY` 或 `FIRECRAWL_KEY_FILE` 指定的权限为 `
 
 ## AI HOT：AI 实时发现后端
 
-原独立的 aihot Skill 已于 2026-10-31 并入本节：适配器 `scripts/aihot_search.py` 是唯一实现。`--max-pages N`（1–20，仅 items 的 selected/all）按 nextCursor 原样串行翻页，直到 `hasNext=false` 或达到页数上限，`--limit` 上限随之放宽到 100×N，coverage 记 `pages_fetched`，达到上限仍有下一页时 `truncated=true`。中文简报排版见 `references/aihot-output-format.md`。
+原独立的 aihot Skill 已于 2026-10-31 并入本节：适配器 `scripts/aihot_search.py` 是唯一实现。`--max-pages N`（1–20，仅 items 的 selected/all）按 v1 的 `page.nextCursor` 原样串行翻页，直到 `page.hasMore=false` 或达到页数上限，`--limit` 上限随之放宽到 100×N，coverage 记 `pages_fetched`，达到上限仍有下一页时 `truncated=true`。缺失或重复游标记为错误，不冒充完整结果。中文简报排版见 `references/aihot-output-format.md`。
 
-`--keyword` 可重复，最多 5 个不同主题。路由器提取全部已识别主题，不只取第一个；适配器每个主题独立请求，按 URL 合并并轮流选取各主题候选，总量仍受 `--limit` 限制。coverage 记录每个主题的返回数、selected_count、错误和截断；候选 provenance.matched_topics 保留所有命中主题。某个主题失败时保留其他主题结果并返回非零退出码，不能把失败主题写成零结果。
+`--keyword` 可重复，最多 5 个不同主题，每个主题去首尾空白后需 2–200 个字符。路由器提取全部已识别主题，不只取第一个；适配器每个主题独立请求，按 URL 合并并轮流选取各主题候选，总量仍受 `--limit` 限制。coverage 记录每个主题的返回数、selected_count、错误和截断；候选 provenance.matched_topics 保留所有命中主题。某个主题失败时保留其他主题结果并返回非零退出码，不能把失败主题写成零结果。
 
 显式 `--days` 优先。没有时，路由器解析 items 查询里的时间窗：N 天/近 N 日、N 小时（48 小时 → 2 天，不足一天按 1 天）、N 周/两周、半个月、N 个月（按 30 天）、近 N 年，以及 `past/last N days|weeks|months`、`past week|month|year`；“最近/近期/这几天/recently”按 7 天，“今天”1 天、“昨天”2 天、“前天”3 天。日历词换算成覆盖该日历区间的滚动回看：本周/this week 7 天，上周/last week 为上周一至今，本月/this month 为本月 1 日至今，上个月/last month 为上月 1 日至今，今年/去年同理；它们只扩大回看范围，并非按用户本地日历日精确筛选，严格日界任务需额外检查时间。推断出的天数与原词写进 `limitations`；没有时间词时默认 1 天，同样写明。查询里出现路由器无法换算的时间词（如“最近几周”“上季度”“上半年”“2025年”“10月”“past few weeks”）时返回 `invalid_request`，要求显式传 `--days`，不再静默按 1 天。超过 7 天的自动 items 请求改走 AnySearch；显式 AI HOT 按范围错误拒绝，不悄悄缩窗。日报是独立的定日 API，不按 items 范围限制。
 
 `--platform auto` 逐条判断 AI HOT 意图：每个查询都要自身同时含 AI 主题与时效词（或点名 AI HOT），不会把一条的 AI 主题和另一条的时效词拼起来。多查询里只有部分是 AI 动态时，整组走公共网页并在 `limitations` 写明哪几条有 AI HOT 意图；自动 `batch` 不走 AI HOT，未点名知乎/微博时一律走公共网页索引。自动判成 AI HOT 后若又显式传 `--web-backend`，拒绝原因会说明自动识别结果，并提示改用 `--platform web`。
 
-AI HOT items 和 daily 共用公开 URL/必要字段校验。不合法记录计入 errors/rejected_count；全部不合法为 failed，部分不合法为 partial，真正空列表才是 completed 零结果。未知语言为 null。items 还会在本地校验 `published_at` 不早于窗口起点 `since`：更早的条目丢弃并计入 `outside_window_count`，没有时间的条目保留并计入 `time_unverified_count`。未知分类不算不合法，保留为 `category=unknown`，原值放在 `category_raw` 并计入 `unknown_category_count`。URL 校验是离线语法与字面地址检查，不证明 DNS 指向、页面可访问或内容真实性。
+AI HOT items 和 daily 共用公开 URL/必要字段校验。不合法记录计入 errors/rejected_count；全部不合法为 failed，部分不合法为 partial，真正空列表才是 completed 零结果。未知语言为 null。items 在本地按 `published_at` 收窄窗口，发布时间未知时仅用 `discovered_at` 收窄，与服务端 `by=published` 语义一致；早于起点 `since` 的条目丢弃并计入 `outside_window_count`。保留的无发布时间条目计入 `time_unverified_count`，输出的 `published_at` 仍为 null，不能把收录时间当成发布时间。未知分类不算不合法，保留为 `category=unknown`，原值放在 `category_raw` 并计入 `unknown_category_count`。URL 校验是离线语法与字面地址检查，不证明 DNS 指向、页面可访问或内容真实性。
 
 
 仅当查询同时具有 AI 主题和明确时间性，或用户明确点名 AI HOT 时使用。它提供最近 AI 动态的精选、全量、分类、关键词和日报发现；它不是通用网页搜索，也不是最终事实核验源。
 
-离线路由器会生成适配器命令。适配器内置 AI HOT 公开 API 契约、携带浏览器 User-Agent，并把结果直接转成统一候选 envelope：
+离线路由器会生成适配器命令。适配器使用 `https://aihot.news/api/v1`，携带标明本适配器的 User-Agent，不伪装浏览器、不跟随重定向。资讯请求使用 `limit`、`window=24h|7d` 和 `by=published`；1 天用 24h，2–7 天先取 7d，再在本地按 `publishedAt` 收窄。日报使用 `/dailies/latest` 或 `/dailies/{date}`，解包 `report`，汇总 sections、flashes 和 highlights 后去重。原文 URL 取 `links.original`，`links.aihot`、`source.name`、`originalTitle`、`discoveredAt` 和 attribution 保留在 `platform_fields.aihot`；原始标题不自动假定为英文。包含 `opinion` 分类，仍容忍未来新增分类。网络响应必须是支持的 `schemaVersion=1`；仅离线规范化兼容先前保存的旧格式，不请求旧接口或复用旧游标。接口依据：[官方 OpenAPI](https://aihot.news/openapi-v1.json)。
+
+以下命令返回统一候选 envelope：
 
 ```bash
 # 默认：滚动时间窗内的精选 AI 动态

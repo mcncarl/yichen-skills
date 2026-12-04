@@ -29,19 +29,17 @@ except ImportError:  # Fail closed for non-ASCII hosts when the helper is absent
     _idna_uts46 = None
 
 
-BASE_URL = "https://aihot.virxact.com"
-BROWSER_USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/138.0.0.0 Safari/537.36"
-)
-CATEGORIES = ("ai-models", "ai-products", "industry", "paper", "tip")
+BASE_URL = "https://aihot.news"
+USER_AGENT = "yichen-unified-search/1.0 (+https://github.com/mcncarl/yichen-skills)"
+CATEGORIES = ("ai-models", "ai-products", "industry", "paper", "tip", "opinion")
 CATEGORY_BY_DAILY_LABEL = {
     "模型发布/更新": "ai-models",
     "产品发布/更新": "ai-products",
     "行业动态": "industry",
     "论文研究": "paper",
     "技巧与观点": "tip",
+    "教程": "tip",
+    "观点": "opinion",
 }
 AI_SUMMARY_LIMITATION = (
     "AI HOT summaries may be AI-generated discovery text; verify the original URL "
@@ -52,7 +50,7 @@ UNKNOWN_CATEGORY_LIMITATION = (
     "AI HOT returned a category outside the known set; it is recorded as unknown."
 )
 MAX_RESPONSE_BYTES = 4_000_000
-PAGE_SIZE = 100  # AI HOT caps `take` at 100 per page
+PAGE_SIZE = 100  # AI HOT caps `limit` at 100 per page
 MAX_PAGES = 20
 
 
@@ -194,7 +192,28 @@ def normalize_raw_candidate(
 
     if not isinstance(raw, dict):
         raise ValueError("candidate must be an object")
-    url = validate_public_http_url(raw.get("url") or raw.get("sourceUrl"))
+    aihot_url = None
+    if "links" in raw:
+        links = raw["links"]
+        if not isinstance(links, dict):
+            raise ValueError("links must be an object")
+        url = validate_public_http_url(links.get("original"))
+        if links.get("aihot") is not None:
+            aihot_url = validate_public_http_url(links["aihot"])
+    else:
+        # Retain normalization of previously saved, pre-v1 responses.
+        url = validate_public_http_url(raw.get("url") or raw.get("sourceUrl"))
+    source = raw.get("source", raw.get("sourceName"))
+    if isinstance(source, dict):
+        source = required_text(source.get("name"), field="source.name")
+    attribution = raw.get("attribution")
+    if attribution is not None:
+        if not isinstance(attribution, dict):
+            raise ValueError("attribution must be an object")
+        attribution = {
+            "name": required_text(attribution.get("name"), field="attribution.name"),
+            "url": validate_public_http_url(attribution.get("url")),
+        }
     title = required_text(raw.get("title"), field="title")
     raw_category = raw.get("category", category)
     category_raw = None
@@ -214,13 +233,14 @@ def normalize_raw_candidate(
         "id": optional_source_id(raw.get("id")),
         "title": title,
         "title_en": optional_text(raw.get("title_en"), field="title_en"),
+        "original_title": optional_text(raw.get("originalTitle"), field="originalTitle"),
         "url": url,
+        "aihot_url": aihot_url,
+        "attribution": attribution,
         "summary": optional_text(raw.get("summary"), field="summary"),
-        "source": optional_text(
-            raw.get("source") if raw.get("source") is not None else raw.get("sourceName"),
-            field="source",
-        ),
+        "source": optional_text(source, field="source"),
         "published_at": optional_timestamp(raw.get("publishedAt"), field="publishedAt"),
+        "discovered_at": optional_timestamp(raw.get("discoveredAt"), field="discoveredAt"),
         "category": resolved_category,
         "category_raw": category_raw,
     }
@@ -299,11 +319,33 @@ def candidate(
                 "category": resolved_category,
                 "category_raw": raw.get("category_raw"),
                 "title_en": raw.get("title_en"),
+                "original_title": raw.get("original_title"),
+                "aihot_url": raw.get("aihot_url"),
+                "attribution": raw.get("attribution"),
+                "discovered_at": raw.get("discovered_at"),
                 "daily_date": daily_date,
             }
         },
         "limitations": limitations,
     }
+
+
+def pagination(payload: dict) -> tuple[bool, str | None]:
+    """Read v1 metadata, or the legacy shape for saved offline responses."""
+    if "page" in payload or "schemaVersion" in payload:
+        page = payload.get("page")
+        if not isinstance(page, dict):
+            raise ValueError("AI HOT items response is missing page metadata")
+        has_more, cursor = page.get("hasMore"), page.get("nextCursor")
+    else:
+        has_more, cursor = payload.get("hasNext", False), payload.get("nextCursor")
+    if not isinstance(has_more, bool):
+        raise ValueError("AI HOT items response has invalid pagination state")
+    if cursor is not None and (not isinstance(cursor, str) or not cursor):
+        raise ValueError("AI HOT items response has an invalid nextCursor value")
+    if has_more and not cursor:
+        raise ValueError("AI HOT items response has more results but no nextCursor")
+    return has_more, cursor
 
 
 def normalize_items(
@@ -320,9 +362,7 @@ def normalize_items(
     raw_items = payload.get("items")
     if not isinstance(raw_items, list):
         raise ValueError("AI HOT items response is missing an items list")
-    has_next = payload.get("hasNext", False)
-    if not isinstance(has_next, bool):
-        raise ValueError("AI HOT items response has an invalid hasNext value")
+    has_next, _ = pagination(payload)
 
     candidates: list[dict] = []
     seen_ids: set[str] = set()
@@ -341,12 +381,14 @@ def normalize_items(
             continue
         if since is not None:
             published_at = normalized.get("published_at")
-            if published_at is None:
-                time_unverified_count += 1
-            elif datetime.fromisoformat(published_at.replace("Z", "+00:00")) < since:
-                # The server is asked for `since`; do not trust it blindly.
+            # Match v1 by=published: unknown publication dates use receipt time
+            # for windowing only, never as the candidate's publication date.
+            window_at = published_at or normalized.get("discovered_at")
+            if window_at and datetime.fromisoformat(window_at.replace("Z", "+00:00")) < since:
                 outside_window_count += 1
                 continue
+            if published_at is None:
+                time_unverified_count += 1
         candidate_id = stable_id(normalized.get("id"), normalized["url"])
         if candidate_id in seen_ids or normalized["url"] in seen_urls:
             duplicate_count += 1
@@ -379,7 +421,8 @@ def normalize_items(
     if time_unverified_count:
         limitations.append(
             f"{time_unverified_count} returned item(s) have no publishedAt; they were kept "
-            "on the server-side since filter without local time verification."
+            "using discoveredAt for local windowing where available, without "
+            "publication-time verification."
         )
     result = envelope(
         query=query,
@@ -406,12 +449,17 @@ def normalize_items(
 def normalize_daily(
     payload: dict, *, query: str, limit: int, retrieved_at: str
 ) -> dict:
+    if "report" in payload or "schemaVersion" in payload:
+        payload = payload.get("report")
+        if not isinstance(payload, dict):
+            raise ValueError("AI HOT daily response is missing its report object")
     if "sections" not in payload and "flashes" not in payload:
         raise ValueError("AI HOT daily response is missing sections and flashes")
     sections = payload.get("sections", [])
     flashes = payload.get("flashes", [])
-    if not isinstance(sections, list) or not isinstance(flashes, list):
-        raise ValueError("AI HOT daily sections and flashes must be lists")
+    highlights = payload.get("highlights", [])
+    if not all(isinstance(rows, list) for rows in (sections, flashes, highlights)):
+        raise ValueError("AI HOT daily sections, flashes and highlights must be lists")
 
     daily_date = optional_text(payload.get("date"), field="date")
     if daily_date is not None:
@@ -439,6 +487,7 @@ def normalize_daily(
             continue
         raw_candidates.extend((raw, category) for raw in section_items)
     raw_candidates.extend((raw, None) for raw in flashes)
+    raw_candidates.extend((raw, None) for raw in highlights)
 
     candidates: list[dict] = []
     seen_ids: set[str] = set()
@@ -606,12 +655,12 @@ def build_url(
     cursor: str | None = None,
 ) -> str:
     if feed == "daily":
-        suffix = f"/{date}" if date else ""
-        return f"{BASE_URL}/api/public/daily{suffix}"
+        return f"{BASE_URL}/api/v1/dailies/{date or 'latest'}"
     params = {
         "mode": feed,
-        "take": str(min(limit, PAGE_SIZE)),
-        "since": iso_z(now - timedelta(days=days)),
+        "limit": str(min(limit, PAGE_SIZE)),
+        "window": "24h" if days == 1 else "7d",
+        "by": "published",
     }
     if keyword:
         params["q"] = keyword
@@ -620,12 +669,13 @@ def build_url(
     if cursor:
         # nextCursor is opaque: pass it back verbatim, never parse or derive it.
         params["cursor"] = cursor
-    return f"{BASE_URL}/api/public/items?{urlencode(params)}"
+    return f"{BASE_URL}/api/v1/items?{urlencode(params)}"
 
 
 def fetch_item_pages(first_url: str, next_url, fetch, timeout: int, max_pages: int) -> dict:
-    """Follow nextCursor serially until hasNext is false or max_pages is reached."""
+    """Follow opaque page cursors serially, rejecting broken/repeated cursors."""
     items: list = []
+    seen_cursors: set[str] = set()
     payload = fetch(first_url, timeout)
     pages = 1
     while True:
@@ -633,23 +683,22 @@ def fetch_item_pages(first_url: str, next_url, fetch, timeout: int, max_pages: i
         if not isinstance(page_items, list):
             raise ValueError("AI HOT items response is missing an items list")
         items.extend(page_items)
-        has_next = payload.get("hasNext", False)
-        cursor = payload.get("nextCursor")
-        if not isinstance(has_next, bool):
-            raise ValueError("AI HOT items response has an invalid hasNext value")
-        if not has_next or not cursor or pages >= max_pages:
+        has_next, cursor = pagination(payload)
+        if has_next and cursor in seen_cursors:
+            raise ValueError("AI HOT items response repeated a pagination cursor")
+        if not has_next or pages >= max_pages:
             break
-        if not isinstance(cursor, str):
-            raise ValueError("AI HOT items response has an invalid nextCursor value")
+        seen_cursors.add(cursor)
         payload = fetch(next_url(cursor), timeout)
         pages += 1
-    return {"items": items, "hasNext": bool(has_next and cursor), "pages_fetched": pages}
+    return {"items": items, "page": {"hasMore": has_next, "nextCursor": cursor},
+            "pages_fetched": pages}
 
 
 def fetch_json(url: str, timeout: int, *, opener=None) -> dict:
     request = Request(
         url,
-        headers={"User-Agent": BROWSER_USER_AGENT, "Accept": "application/json"},
+        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
     )
     active_opener = opener or AIHOT_OPENER
     with active_opener.open(request, timeout=timeout) as response:
@@ -662,6 +711,8 @@ def fetch_json(url: str, timeout: int, *, opener=None) -> dict:
         raise ValueError("AI HOT returned invalid UTF-8 JSON") from exc
     if not isinstance(payload, dict):
         raise ValueError("AI HOT returned a non-object JSON response")
+    if type(payload.get("schemaVersion")) is not int or payload["schemaVersion"] != 1:
+        raise ValueError("AI HOT returned an unsupported schemaVersion")
     return payload
 
 
@@ -705,6 +756,8 @@ def parse_args() -> argparse.Namespace:
     args.keyword = list(dict.fromkeys(word.strip() for word in args.keyword))
     if any(not word for word in args.keyword) or len(args.keyword) > 5:
         parser.error("--keyword accepts at most 5 non-empty distinct topics")
+    if any(not 2 <= len(word) <= 200 for word in args.keyword):
+        parser.error("--keyword topics must contain 2 to 200 characters")
     if args.feed == "daily" and (args.keyword or args.category):
         parser.error("--keyword and --category are not valid with --feed daily")
     return args
