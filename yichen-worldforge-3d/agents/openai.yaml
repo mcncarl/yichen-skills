@@ -1,0 +1,6 @@
+interface:
+  display_name: "逸尘 WorldForge 3D"
+  short_description: "通用 3D 创作与交付套件：Blender 4.2/5.x、Three.js Web3D 与 Godot/Unity/Unreal，含 Gate 0 预算锁、多源 Provider 路由与物理门禁"
+  default_prompt: "Use $yichen-worldforge-3d to plan, build, verify, and deliver this 3D scene or asset workflow starting with the zero-cost doctor and Gate 0 contract."
+policy:
+  allow_implicit_invocation: true

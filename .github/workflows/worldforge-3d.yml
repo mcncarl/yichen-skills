@@ -1,0 +1,48 @@
+---
+name: WorldForge 3D contracts
+
+'on':
+  push:
+    paths:
+      - 'yichen-worldforge-3d/**'
+      - '.github/workflows/worldforge-3d.yml'
+  pull_request:
+    paths:
+      - 'yichen-worldforge-3d/**'
+      - '.github/workflows/worldforge-3d.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: worldforge-3d-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Python
+        # v7.0.0
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.11'
+
+      - name: Compile Python sources
+        run: |
+          python -m py_compile yichen-worldforge-3d/_core3d/*.py
+          python -m py_compile yichen-worldforge-3d/_core3d/providers/*.py
+          python -m py_compile yichen-worldforge-3d/modules/*/scripts/*.py
+          python -m py_compile yichen-worldforge-3d/tests/*.py
+
+      - name: Run WorldForge 3D offline, CLI, and hygiene contracts
+        env:
+          BAS_SKIP_BLENDER: '1'
+        run: |
+          python -m unittest discover -s yichen-worldforge-3d/tests -p 'test_*.py' -v

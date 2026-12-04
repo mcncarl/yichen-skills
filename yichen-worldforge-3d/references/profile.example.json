@@ -1,0 +1,26 @@
+{
+  "provider_priority": [
+    "polyhaven",
+    "hunyuan3d",
+    "tripo_official",
+    "meshy_official",
+    "scenario_mcp",
+    "local_oss",
+    "procedural"
+  ],
+  "storage": {
+    "storage_root": null,
+    "internal_warn_gb": 30.0,
+    "critical_halt_gb": 10.0,
+    "auto_discover_external": true
+  },
+  "defaults": {
+    "physics_preset": "realistic",
+    "aspect_ratio": "16:9",
+    "fps": 24,
+    "render_chunk_frames": 250,
+    "pixel_budget_hero_px": 250,
+    "pixel_budget_mid_px": 100
+  },
+  "providers": {}
+}

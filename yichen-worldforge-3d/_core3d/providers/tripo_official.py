@@ -1,0 +1,95 @@
+"""Official Tripo3D REST API / CLI adapter (BYOK + pre-flight balance check)."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import subprocess
+from typing import Any, Optional
+
+from _core3d.providers.base import Capability, EstimateResult, ProbeResult, ProviderAdapter
+
+
+class TripoOfficialProvider(ProviderAdapter):
+    name = "tripo_official"
+    cost_tier = "paid"
+    capabilities = (Capability.IMG2MESH, Capability.TEXT2MESH, Capability.RIG, Capability.RETARGET)
+    concurrency_limits = {Capability.IMG2MESH: 3, Capability.TEXT2MESH: 3, Capability.RIG: 2}
+
+    def _probe_cli_balance(self, cli_path: str) -> Optional[float]:
+        try:
+            proc = subprocess.run([cli_path, "balance"], capture_output=True, text=True, timeout=12)
+            stdout = (proc.stdout or "").strip()
+            if stdout.startswith("{"):
+                try:
+                    data = json.loads(stdout)
+                    if isinstance(data, dict) and "balance" in data:
+                        return float(data["balance"])
+                except (ValueError, TypeError):
+                    pass
+            combined = stdout + "\n" + (proc.stderr or "")
+            m = re.search(r"(\d+(?:\.\d+)?)\s*(?:credits|balance)", combined, re.IGNORECASE)
+            if not m:
+                m = re.search(r'"?balance"?\s*[:=]\s*(\d+(?:\.\d+)?)', combined, re.IGNORECASE)
+            return float(m.group(1)) if m else None
+        except Exception:
+            return None
+
+    def probe(self, live: bool = False) -> ProbeResult:
+        has_env_key = bool(os.environ.get("TRIPO_API_KEY"))
+        cli_path = shutil.which("tripo")
+        if not has_env_key and not cli_path:
+            return ProbeResult(
+                provider=self.name,
+                available=False,
+                status="missing_credentials",
+                cost_tier=self.cost_tier,
+                capabilities=list(self.capabilities),
+                concurrency_limits=dict(self.concurrency_limits),
+                notes="Set TRIPO_API_KEY or install & sign in with official `tripo` CLI. Note: Tripo Studio free web tier blocks GLB export.",
+                source=self.source,
+            )
+
+        bal = self._probe_cli_balance(cli_path) if (live and cli_path) else None
+        if bal is not None and bal < 20.0:
+            return ProbeResult(
+                provider=self.name,
+                available=False,
+                status="low_balance",
+                cost_tier=self.cost_tier,
+                capabilities=list(self.capabilities),
+                balance_info={"credits": bal},
+                concurrency_limits=dict(self.concurrency_limits),
+                notes=f"Official Tripo CLI balance too low ({bal:g} credits < 20 minimum); tripping fallback.",
+                source=self.source,
+            )
+
+        return ProbeResult(
+            provider=self.name,
+            available=True,
+            status="ready",
+            cost_tier=self.cost_tier,
+            capabilities=list(self.capabilities),
+            balance_info={"credits": bal} if bal is not None else None,
+            concurrency_limits=dict(self.concurrency_limits),
+            notes="Official Tripo3D API/CLI detected.",
+            source=self.source,
+        )
+
+    def estimate(self, capability: str, **kwargs: Any) -> EstimateResult:
+        costs = {
+            Capability.IMG2MESH: (0.30, 30.0),
+            Capability.TEXT2MESH: (0.25, 25.0),
+            Capability.RIG: (0.25, 25.0),
+            Capability.RETARGET: (0.10, 10.0),
+        }
+        usd, cr = costs.get(capability, (0.30, 30.0))
+        return EstimateResult(
+            provider=self.name,
+            capability=capability,
+            estimated_usd=usd,
+            credits=cr,
+            unit="task",
+            notes="Approximate official Tripo3D API credit cost; check live balance before running.",
+        )

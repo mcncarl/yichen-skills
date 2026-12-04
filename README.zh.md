@@ -44,6 +44,7 @@
 17. 通过企业微信官方 CLI 创建授权文档并管理待办、会议和日程，不操控客户端（`yichen-wecom-operations`）
 18. 把一条公开 X Post 或 Thread 链接转成经过验收的 3:4 图片切片与成片，完整嵌入原生视频并在有源音轨时保留原声（`yichen-x-slicer`）
 19. 让 ChatGPT Pro 负责调研、架构和只读审查，Codex 独占本地代码修改和测试（`codex-chatgpt`）
+20. 规划、生成、归一化、物理质检并交付跨 Blender 4.2/5.x、Three.js Web3D 与 Godot/Unity/Unreal 的全流程 3D 世界与资产，支持零 Key CC0 开箱即用与本机私有 Provider 插件热插拔（`yichen-worldforge-3d`）
 
 ## 包含的技能
 
@@ -256,6 +257,18 @@ Mac 微信双开——无需第三方工具，一条命令搞定：
 
 可直接运行 `npx skills add mcncarl/yichen-skills --skill yichen-x-slicer` 安装。
 
+### `yichen-worldforge-3d` — 逸尘 WorldForge 3D
+
+面向 Blender 4.2/5.x 影视级 3D 世界、Three.js Web3D 与 Godot/Unity/Unreal 引擎交付的通用、高容错 3D 生产 Skill 套件与纯标准库 Python 内核（`_core3d`）：
+
+- 在单入口 `SKILL.md` 下组织 8 大正交模块（`3d-director`、`3d-world-genesis`、`3d-asset-forge`、`3d-scene-assembly`、`3d-physics-qa`、`3d-target-cinema`、`3d-target-webgame`、`3d-target-engine`），零嵌套 `SKILL.md` 冲突
+- 开局执行零成本硬件、Blender 版本、三档磁盘水位与多源 Provider 体检（`doctor.py`），并强制经过 Gate 0 五维立项锁与镜头屏占比像素预算门禁，严防远景无效消耗付费额度
+- 克隆即可零 Key、零费用开箱跑通 Poly Haven CC0（`api.polyhaven.com`）与离线 Blender 程序化几何兜底；按需支持腾讯云混元 3D 官方 API（内置 1–3 并发队列限流）、Tripo3D、Meshy、Scenario MCP 及本地开源 GPU 端点
+- 支持完全在 Git 仓库之外的本机覆盖层 `~/.config/worldforge-3d/`（`profile.json` + `providers.d/*.py`）自动挂载自定义私有 Provider 插件与外置大容量缓存盘，实现公私彻底解耦
+- 内置 Blender 4.2/5.x 动态兼容垫片、脏父级/游离 `Icosphere`/`QUATERNION` 丢动画修复、基于 `depsgraph` 世界坐标 BVH 的落地与相机清障门禁、GLB 往返校验、C2 运镜平滑度量与双 `fork + setsid` 分块守护渲染
+
+可直接运行 `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d` 安装。完整上手与外部插件规范见 [yichen-worldforge-3d/README.md](./yichen-worldforge-3d/README.md)。
+
 ## 目录结构
 
 ```text
@@ -362,6 +375,14 @@ yichen-skills/
 │  ├─ assets/
 │  ├─ references/
 │  └─ scripts/
+├─ yichen-worldforge-3d/
+│  ├─ SKILL.md
+│  ├─ README.md
+│  ├─ agents/
+│  ├─ _core3d/
+│  ├─ modules/
+│  ├─ references/
+│  └─ tests/
 ├─ .agents/plugins/
 │  └─ marketplace.json
 ├─ plugins/yichen-grok-consult/
@@ -401,6 +422,7 @@ yichen-skills/
   - YouTube 统一搜索可使用另行配置的 YouTube Data API 凭据，也可回退到公开 `yt-dlp` 列表；永不下载媒体
   - 微博统一搜索默认从匿名路线开始；文档明确的访问门回退需要 OpenCLI 和已登录的现有 Chrome 会话
   - 逸尘 X 切片：Node.js 18+、Playwright、本机 Chrome、`ffmpeg` 和 `ffprobe`
+  - 逸尘 WorldForge 3D：`_core3d` 与离线 QA 仅需 Python 3.9+ 标准库；真机归一化、物理门禁与影视/引擎导出需要 Blender 4.2+ / 5.x；视频封装与 Web3D 压包可选 `ffmpeg` 与 `gltf-transform`
 
 ## 安装方式
 
@@ -426,6 +448,7 @@ yichen-skills/
 - `yichen-asr`
 - `yichen-wecom-operations`
 - `yichen-x-slicer`
+- `yichen-worldforge-3d`
 
 `yichen-grok-consult` 是 Codex 插件，不是只复制目录即可工作的普通 Skill。请通过本仓库的 marketplace 安装：
 
@@ -535,6 +558,13 @@ npx skills add mcncarl/yichen-skills --skill yichen-asr
 5. 多阶段任务从 `$yichen-web-research` 开始；纯搜索、已知链接归档、收藏导出或本地 ASR 可直接调用对应子 Skill
 6. 启用付费或账号会话路线前，先阅读上方查询/数据流表和 [yichen-web-research/README.md](./yichen-web-research/README.md)
 
+### M）启用 `yichen-worldforge-3d`
+
+1. 运行 `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d` 安装
+2. 运行零费用体检：`python3 yichen-worldforge-3d/modules/3d-director/scripts/doctor.py --live`
+3. 从 `$yichen-worldforge-3d` 启动，锁定 Gate 0 五维规格，直接零 Key 使用 Poly Haven CC0 与 Blender 程序化兜底（或按需配置官方 API Key / 在 `~/.config/worldforge-3d/` 挂载个人私有 Provider 插件）
+4. 运行 `python3 -m unittest discover -s yichen-worldforge-3d/tests -p "test_*.py" -v` 验证离线内核、真 Blender 活体链路与隐私合规门禁
+
 ## 支持这个项目
 
 如果这些 Skills 对你有帮助，可以通过下面的微信赞赏码自愿请我喝杯咖啡。
@@ -572,6 +602,7 @@ python3 ~/.agents/skills/x-article-draft-uploader/scripts/export_x_cookies_from_
 - 微博匿名访客会话只存在于适配器内存。使用文档明确的 OpenCLI 回退时，由 OpenCLI 管理浏览器会话，适配器不接受也不打印 Cookie 值
 - Firecrawl Scrape 设置 `storeInCache=false`；Map 不作缓存控制声明，两者都不得被解读或宣传为零数据保留承诺
 - `yichen-wecom-operations` 不包含 Bot ID、Secret、内部用户/资源 ID、回执、源文档或客户数据；权限范围由当前企业动态决定
+- `yichen-worldforge-3d` 仅内置通用 Provider 适配器，不含任何个人绝对路径、盘符、私人聚合工具或 API Key；个人私有 Provider 插件与外置存储路径严格保存在 Git 之外的 `~/.config/worldforge-3d/`
 
 如果你曾在公开仓库暴露过 Cookie，请立即轮换。
 
