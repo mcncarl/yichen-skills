@@ -885,12 +885,15 @@ def decode_chat_image(media, paths: list[Path], keys: list[dict], context: dict,
     """Decode the clearest local copy; a key that worked is tried first next time."""
     errors = []
     for path in sorted(paths, key=lambda p: IMAGE_ASSET_ORDER.index(image_asset_level(p))):
+        saw_unknown_format = False
         for key in list(keys):
             try:
                 preview = media.decode_image_dat_to_preview(path, key, context, cache_dir)
             except ValueError as error:
-                # A wrong key fails the padding check, or rarely passes it and yields no known format.
-                if str(error) in ("invalid image key", "invalid image layout", "unknown image format"):
+                if str(error) == "invalid image key":
+                    continue
+                if str(error) == "unknown image format":
+                    saw_unknown_format = True
                     continue
                 errors.append(f"{image_asset_level(path)}: {error}")
                 break
@@ -901,7 +904,10 @@ def decode_chat_image(media, paths: list[Path], keys: list[dict], context: dict,
             keys.insert(0, key)
             return {"preview_path": preview["previewPath"], "asset_level": preview["assetLevel"]}
         else:
-            errors.append(f"{image_asset_level(path)}: 没有可用的图片密钥")
+            if saw_unknown_format:
+                errors.append(f"{image_asset_level(path)}: unknown image format")
+            else:
+                errors.append(f"{image_asset_level(path)}: 没有可用的图片密钥")
     return {"decode_error": "；".join(errors) or "没有可解码的附件"}
 
 

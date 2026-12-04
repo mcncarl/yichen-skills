@@ -24,33 +24,80 @@ import sys
 import time
 
 
+def _nested_kvcomm_dirs(root: Path) -> list[Path]:
+    """Return bounded, non-symlink */kvcomm and radium/ilink/*/kvcomm dirs under root."""
+    found: list[Path] = []
+    try:
+        if root.is_symlink() or not root.is_dir():
+            return found
+        for child in sorted(root.iterdir()):
+            if child.is_symlink() or not child.is_dir():
+                continue
+            kv = child / "kvcomm"
+            if not kv.is_symlink() and kv.is_dir():
+                found.append(kv)
+        radium_ilink = root / "radium" / "ilink"
+        if not radium_ilink.is_symlink() and radium_ilink.is_dir():
+            for child in sorted(radium_ilink.iterdir()):
+                if child.is_symlink() or not child.is_dir():
+                    continue
+                kv = child / "kvcomm"
+                if not kv.is_symlink() and kv.is_dir():
+                    found.append(kv)
+    except OSError:
+        return found
+    return found
+
+
+def _darwin_kvcomm_dirs(anchor_path: Path | None) -> list[Path]:
+    """Return candidate macOS WeChat 4.x kvcomm directories around an account path."""
+    directories: list[Path] = []
+    if anchor_path is not None:
+        parts = anchor_path.parts
+        if "xwechat_files" in parts:
+            index = parts.index("xwechat_files")
+            documents = Path(*parts[:index])
+            directories.extend((documents / "app_data/net/kvcomm", documents / "xwechat/net/kvcomm"))
+            directories.extend(_nested_kvcomm_dirs(documents / "xwechat"))
+            directories.extend(_nested_kvcomm_dirs(documents / "app_data"))
+            if index > 1:
+                container = Path(*parts[: index - 1])
+                directories.extend((
+                    container / "Library/Application Support/com.tencent.xinWeChat/xwechat/net/kvcomm",
+                    container / "Library/Application Support/com.tencent.xinWeChat/net/kvcomm",
+                ))
+                directories.extend(_nested_kvcomm_dirs(container / "Library/Application Support/com.tencent.xinWeChat/xwechat"))
+    home_docs = Path.home() / "Library/Containers/com.tencent.xinWeChat/Data/Documents"
+    directories.append(home_docs / "app_data/net/kvcomm")
+    directories.extend(_nested_kvcomm_dirs(home_docs / "xwechat"))
+    return directories
+
+
 def image_key_candidates(source_config: Path, db_base: Path) -> list[dict]:
     """Derive local image-key candidates from this account's kvcomm filenames."""
     config = json.loads(source_config.read_text())
-    raw_name = str(config.get("wxid") or db_base.parent.name).strip()
-    names = [raw_name]
-    if raw_name.startswith("wxid_") and raw_name.count("_") > 1:
-        names.insert(0, "_".join(raw_name.split("_", 2)[:2]))
-    names = list(dict.fromkeys(name for name in names if name))
+    raw_names: list[str] = []
+    for candidate in (str(config.get("wxid") or "").strip(), db_base.parent.name.strip()):
+        if candidate and candidate not in raw_names:
+            raw_names.append(candidate)
 
-    parts = db_base.parts
-    directories: list[Path] = []
-    if "xwechat_files" in parts:
-        index = parts.index("xwechat_files")
-        documents = Path(*parts[:index])
-        directories.extend((documents / "app_data/net/kvcomm", documents / "xwechat/net/kvcomm"))
-        if index > 1:
-            container = Path(*parts[: index - 1])
-            directories.extend((
-                container / "Library/Application Support/com.tencent.xinWeChat/xwechat/net/kvcomm",
-                container / "Library/Application Support/com.tencent.xinWeChat/net/kvcomm",
-            ))
-    directories.append(Path.home() / "Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/net/kvcomm")
+    names: list[str] = []
+    for raw_name in raw_names:
+        stripped = re.sub(r"_[0-9a-fA-F]{4}$", "", raw_name)
+        if stripped and stripped != raw_name and stripped not in names:
+            names.append(stripped)
+        if raw_name.startswith("wxid_") and raw_name.count("_") > 1:
+            base_wxid = "_".join(raw_name.split("_", 2)[:2])
+            if base_wxid and base_wxid not in names:
+                names.append(base_wxid)
+        if raw_name not in names:
+            names.append(raw_name)
 
+    directories = _darwin_kvcomm_dirs(db_base)
     codes: set[int] = set()
     for directory in directories:
         try:
-            if not directory.is_dir():
+            if directory.is_symlink() or not directory.is_dir():
                 continue
             entries = list(directory.iterdir())
         except OSError:
@@ -59,11 +106,19 @@ def image_key_candidates(source_config: Path, db_base: Path) -> list[dict]:
             match = re.fullmatch(r"key_(\d+)(?:_.*)?", entry.name)
             if match:
                 codes.add(int(match.group(1)))
-    return [
-        {"aesKey": hashlib.md5(f"{code}{name}".encode()).hexdigest()[:16].encode(),
-         "xorKey": code & 255}
-        for code in sorted(codes) for name in names
-    ]
+
+    ordered_codes = sorted(codes, key=lambda c: (c == 0, c))
+    results: list[dict] = []
+    seen_keys: set[tuple[bytes, int]] = set()
+    for code in ordered_codes:
+        xor_key = code & 255
+        for name in names:
+            aes_key = hashlib.md5(f"{code}{name}".encode()).hexdigest()[:16].encode()
+            pair = (aes_key, xor_key)
+            if pair not in seen_keys:
+                seen_keys.add(pair)
+                results.append({"aesKey": aes_key, "xorKey": xor_key})
+    return results
 
 
 def _safe_kvcomm_dirs(attach_dir: Path | None = None, extra_kvcomm_dirs: tuple[Path, ...] = ()) -> list[Path]:
@@ -95,19 +150,7 @@ def _safe_kvcomm_dirs(attach_dir: Path | None = None, extra_kvcomm_dirs: tuple[P
             except OSError:
                 continue
     elif sys.platform == "darwin":
-        if attach_dir is not None:
-            parts = attach_dir.parts
-            if "xwechat_files" in parts:
-                index = parts.index("xwechat_files")
-                documents = Path(*parts[:index])
-                candidates.extend((documents / "app_data/net/kvcomm", documents / "xwechat/net/kvcomm"))
-                if index > 1:
-                    container = Path(*parts[: index - 1])
-                    candidates.extend((
-                        container / "Library/Application Support/com.tencent.xinWeChat/xwechat/net/kvcomm",
-                        container / "Library/Application Support/com.tencent.xinWeChat/net/kvcomm",
-                    ))
-        candidates.append(Path.home() / "Library/Containers/com.tencent.xinWeChat/Data/Documents/app_data/net/kvcomm")
+        candidates.extend(_darwin_kvcomm_dirs(attach_dir))
 
     seen: set[str] = set()
     unique: list[Path] = []
@@ -291,6 +334,12 @@ def _image_format(data: bytes) -> str:
         return "webp"
     if data.startswith(b"wxgf"):
         return "wxgf"
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12]
+        if brand in (b"heic", b"heix", b"mif1", b"msf1", b"hevc", b"hevx"):
+            return "heic"
+        if brand in (b"avif", b"avis"):
+            return "avif"
     raise ValueError("unknown image format")
 
 
