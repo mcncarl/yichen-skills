@@ -1,11 +1,12 @@
 """Blender 4.2 / 5.2 / 5.3 dynamic compatibility shim.
 
 Never hardcodes `BLENDER_EEVEE_NEXT` (removed/reverted to `BLENDER_EEVEE` in Blender 5.2)
-or legacy Principled BSDF socket names.
+or legacy Principled BSDF socket names or legacy `Action.fcurves` (replaced by slotted
+`Action.layers -> strips -> channelbags -> fcurves` in Blender 5.x).
 """
 from __future__ import annotations
 
-from typing import Any, Dict, List
+from typing import Any, Dict, Iterator, List, Set
 
 
 def resolve_eevee_engine(bpy_mod: Any) -> str:
@@ -30,6 +31,52 @@ def set_bsdf_input(bsdf_node: Any, logical_name: str, value: Any) -> bool:
             bsdf_node.inputs[name].default_value = value
             return True
     return False
+
+
+def iter_action_fcurves(action: Any) -> Iterator[Any]:
+    """Yield F-Curves from a Blender Action across 4.x (`fcurves`) and 5.x (`layers/channelbags`)."""
+    if action is None:
+        return
+    if hasattr(action, "fcurves"):
+        for fc in action.fcurves:
+            yield fc
+        return
+    if hasattr(action, "layers"):
+        for layer in action.layers:
+            for strip in getattr(layer, "strips", ()):
+                for bag in getattr(strip, "channelbags", ()):
+                    for fc in getattr(bag, "fcurves", ()):
+                        yield fc
+
+
+def object_actions(obj: Any) -> List[Any]:
+    """Collect active Action and any NLA strip Actions attached to an object."""
+    anim = getattr(obj, "animation_data", None)
+    if not anim:
+        return []
+    seen = set()
+    acts: List[Any] = []
+    if anim.action is not None:
+        seen.add(id(anim.action))
+        acts.append(anim.action)
+    for track in getattr(anim, "nla_tracks", ()):
+        for strip in getattr(track, "strips", ()):
+            act = getattr(strip, "action", None)
+            if act is not None and id(act) not in seen:
+                seen.add(id(act))
+                acts.append(act)
+    return acts
+
+
+def object_action_data_paths(obj: Any) -> Set[str]:
+    """Return all F-Curve `data_path` strings driving `obj` (active action + NLA strips)."""
+    paths: Set[str] = set()
+    for act in object_actions(obj):
+        for fc in iter_action_fcurves(act):
+            dp = getattr(fc, "data_path", None)
+            if dp:
+                paths.add(dp)
+    return paths
 
 
 def probe_compat_shim(bpy_mod: Any) -> Dict[str, Any]:

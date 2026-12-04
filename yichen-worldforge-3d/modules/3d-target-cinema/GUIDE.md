@@ -22,9 +22,13 @@ Target thresholds: `roll_max <= 8°`, `roll_swings <= 2`, `lens_swings <= 1` (pr
 Never run a 1,500-frame Blender command inline inside an interactive agent shell (risking process kill on shell timeout and progressive EEVEE RAM growth). Use the supervisor:
 
 ```bash
-# Plan chunks, check 30 GB / 10 GB disk watermarks, and audit already-completed frames on disk
+# Plan chunks & check 30 GB / 10 GB disk watermarks
 python3 scripts/render_supervisor.py \
   --frames-dir ./render/frames --start 1 --end 1488 --chunk-size 250
+
+# Enforce strict pre-encoding completeness gate (exits non-zero if any frame is missing, zero-byte, or .part)
+python3 scripts/render_supervisor.py \
+  --frames-dir ./render/frames --start 1 --end 1488 --audit
 ```
 
 Built-in protections:

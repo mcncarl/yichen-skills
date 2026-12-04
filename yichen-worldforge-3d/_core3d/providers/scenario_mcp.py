@@ -1,14 +1,39 @@
-"""Optional Scenario MCP adapter with 401 OAuth detection & backoff guidance."""
+"""Optional Scenario MCP adapter with valid JSON-RPC initialize handshake & 401 OAuth detection."""
 from __future__ import annotations
 
+import json
 import os
 import urllib.error
 import urllib.request
-from typing import Any
+from typing import Any, Optional
 
 from _core3d.providers.base import Capability, EstimateResult, ProbeResult, ProviderAdapter
 
 DEFAULT_SCENARIO_MCP_URL = "https://mcp.scenario.com/mcp"
+
+
+def _parse_mcp_jsonrpc_body(raw_text: str) -> Optional[dict]:
+    text = raw_text.strip()
+    if not text:
+        return None
+    if text.startswith("{"):
+        try:
+            obj = json.loads(text)
+            return obj if isinstance(obj, dict) else None
+        except json.JSONDecodeError:
+            return None
+    # Handle text/event-stream responses (`data: {...}`)
+    for line in text.splitlines():
+        if line.startswith("data:"):
+            payload = line[5:].strip()
+            if payload.startswith("{"):
+                try:
+                    obj = json.loads(payload)
+                    if isinstance(obj, dict):
+                        return obj
+                except json.JSONDecodeError:
+                    continue
+    return None
 
 
 class ScenarioMCPProvider(ProviderAdapter):
@@ -42,23 +67,45 @@ class ScenarioMCPProvider(ProviderAdapter):
                 notes=f"Optional MCP endpoint ({url}). Sign in via host MCP OAuth or set SCENARIO_API_KEY/SCENARIO_API_SECRET. Use max 2 concurrent calls to avoid ECONNRESET.",
                 source=self.source,
             )
+        init_payload = json.dumps({
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": "2024-11-05",
+                "capabilities": {},
+                "clientInfo": {"name": "yichen-worldforge-3d", "version": "0.1.0"},
+            },
+        }).encode("utf-8")
         try:
             req = urllib.request.Request(
                 url,
-                data=b'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}',
+                data=init_payload,
                 headers={"Content-Type": "application/json", "Accept": "application/json, text/event-stream"},
                 method="POST",
             )
             with urllib.request.urlopen(req, timeout=8.0) as resp:
-                ok = resp.status == 200
+                body = resp.read(65536).decode("utf-8", errors="replace")
+                rpc = _parse_mcp_jsonrpc_body(body)
+                ok = (
+                    resp.status == 200
+                    and isinstance(rpc, dict)
+                    and "error" not in rpc
+                    and isinstance(rpc.get("result"), dict)
+                )
+                note = (
+                    f"Scenario MCP initialize OK (protocol={rpc['result'].get('protocolVersion')})."
+                    if ok
+                    else f"Scenario MCP initialize rejected or malformed (HTTP {resp.status}, rpc={rpc})."
+                )
                 return ProbeResult(
                     provider=self.name,
                     available=ok,
-                    status="ready" if ok else "auth_required",
+                    status="ready" if ok else "error",
                     cost_tier=self.cost_tier,
                     capabilities=list(self.capabilities),
                     concurrency_limits=dict(self.concurrency_limits),
-                    notes=f"Scenario MCP HTTP {resp.status}.",
+                    notes=note,
                     source=self.source,
                 )
         except urllib.error.HTTPError as exc:

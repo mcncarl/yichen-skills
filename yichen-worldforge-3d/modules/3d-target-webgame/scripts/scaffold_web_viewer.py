@@ -67,6 +67,9 @@ TEMPLATE = """<!doctype html>
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
       const maxDim = Math.max(size.x, size.y, size.z, 1);
+      camera.near = Math.max(0.05, maxDim / 10000);
+      camera.far = Math.max(2000, maxDim * 20);
+      camera.updateProjectionMatrix();
       camera.position.set(center.x + maxDim * 1.1, center.y + maxDim * 0.75, center.z + maxDim * 1.4);
       controls.target.copy(center);
       controls.update();
@@ -113,6 +116,18 @@ TEMPLATE = """<!doctype html>
 """
 
 
+def _safe_inline_script_json(value: str) -> str:
+    """Serialize a string as JS literal safe inside an HTML `<script>` element."""
+    return (
+        json.dumps(value)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
+        .replace("\u2028", "\\u2028")
+        .replace("\u2029", "\\u2029")
+    )
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Scaffold Three.js GLB viewer with WebGL QA telemetry")
     ap.add_argument("--glb", required=True, help="Relative or URL path to .glb from the output HTML")
@@ -124,7 +139,7 @@ def main() -> int:
     out_path.parent.mkdir(parents=True, exist_ok=True)
     rendered = TEMPLATE.format(
         title=html.escape(args.title),
-        glb_url_json=json.dumps(args.glb),
+        glb_url_json=_safe_inline_script_json(args.glb),
     )
     out_path.write_text(rendered, encoding="utf-8")
     print(json.dumps({"ok": True, "html": str(out_path), "glb": args.glb}, ensure_ascii=False))

@@ -3,10 +3,12 @@
 Rules:
 - Never hardcodes personal drive labels.
 - Priority for large project data/render caches:
-  1. Explicit `storage_root` (from env `WORLDFORGE_STORAGE_ROOT` or user profile JSON)
-  2. Internal volume (when free >= `internal_warn_gb`, default 30 GB)
-  3. Auto-discovered mounted external volume (e.g. macOS `/Volumes/*`, Linux `/mnt/*` or `/media/*`)
-     with largest free space >= `internal_warn_gb`
+  1. Explicit `storage_root` (from env `WORLDFORGE_STORAGE_ROOT` or user profile JSON),
+     ONLY if its backing mount is actually mounted and writable (never silently falling back
+     to `/Volumes` or the system disk when an external drive is disconnected).
+  2. Internal volume (when free >= `internal_warn_gb`, default 30 GB).
+  3. Auto-discovered mounted, writable external volume (`/Volumes/*` on macOS,
+     `/mnt/*` or `/media/*` on Linux) with largest free space >= `internal_warn_gb`.
 - Halts fail-closed (`status = "HALT_LOW_DISK"`) if selected volume has < `critical_halt_gb` (default 10 GB).
 """
 from __future__ import annotations
@@ -15,7 +17,7 @@ import os
 import platform
 import shutil
 from pathlib import Path
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 
 def _volume_stat(path: Path) -> Optional[Dict[str, Any]]:
@@ -33,6 +35,57 @@ def _volume_stat(path: Path) -> Optional[Dict[str, Any]]:
         }
     except OSError:
         return None
+
+
+def _validate_configured_storage_root(
+    raw_path: str, home_dev: Optional[int]
+) -> Tuple[bool, str, Optional[Dict[str, Any]]]:
+    """Verify configured storage root sits on a real, mounted, writable volume."""
+    path = Path(raw_path).expanduser()
+    sys_name = platform.system()
+    parts = path.parts
+
+    # Guard against disconnected external mounts (macOS /Volumes/<name>, Linux /mnt/<name> or /media/<name>)
+    if sys_name == "Darwin" and len(parts) >= 2 and parts[0] == "/" and parts[1] == "Volumes":
+        if len(parts) < 3:
+            return False, "configured_root_is_volumes_container", None
+        mount_root = Path("/Volumes") / parts[2]
+        if not mount_root.is_dir():
+            return False, "configured_external_volume_not_mounted", None
+        try:
+            st = os.stat(mount_root)
+            if home_dev is not None and st.st_dev == home_dev:
+                return False, "configured_external_volume_shares_system_disk", None
+        except OSError:
+            return False, "configured_external_volume_unreadable", None
+    elif sys_name == "Linux" and len(parts) >= 2 and parts[0] == "/" and parts[1] in ("mnt", "media"):
+        if len(parts) < 3:
+            return False, "configured_root_is_mount_container", None
+        mount_root = Path("/") / parts[1] / parts[2]
+        if not mount_root.is_dir():
+            return False, "configured_external_volume_not_mounted", None
+        try:
+            st = os.stat(mount_root)
+            if (not os.path.ismount(mount_root)) and (home_dev is not None and st.st_dev == home_dev):
+                return False, "configured_external_volume_not_mounted", None
+        except OSError:
+            return False, "configured_external_volume_unreadable", None
+
+    # Locate deepest existing ancestor; reject falling back to bare root/mount container
+    anc = path
+    while not anc.exists() and anc.parent != anc:
+        anc = anc.parent
+    if not anc.is_dir():
+        return False, "configured_root_ancestor_not_directory", None
+    if anc in (Path("/"), Path("/Volumes"), Path("/mnt"), Path("/media")) and path != anc:
+        return False, "configured_root_parent_not_mounted", None
+    if not os.access(anc, os.W_OK):
+        return False, "configured_root_not_writable", None
+
+    stat = _volume_stat(path)
+    if stat is None:
+        return False, "configured_root_stat_failed", None
+    return True, "ok", stat
 
 
 def _discover_external_volumes() -> List[Dict[str, Any]]:
@@ -55,13 +108,18 @@ def _discover_external_volumes() -> List[Dict[str, Any]]:
                         roots.append(child)
 
     found: List[Dict[str, Any]] = []
-    home_dev = os.stat(Path.home()).st_dev
+    try:
+        home_dev = os.stat(Path.home()).st_dev
+    except OSError:
+        home_dev = None
     for r in roots:
         try:
             st = os.stat(r)
-            if st.st_dev == home_dev:
+            if home_dev is not None and st.st_dev == home_dev:
                 continue
         except OSError:
+            continue
+        if not os.access(r, os.W_OK):
             continue
         info = _volume_stat(r)
         if info and info["total_gb"] >= 20.0:
@@ -81,7 +139,20 @@ def evaluate_storage(
     internal_stat = _volume_stat(internal_anchor)
     internal_free = internal_stat["free_gb"] if internal_stat else 0.0
 
-    configured_stat = _volume_stat(Path(configured_root).expanduser()) if configured_root else None
+    try:
+        home_dev = os.stat(Path.home()).st_dev
+    except OSError:
+        home_dev = None
+
+    configured_stat: Optional[Dict[str, Any]] = None
+    configured_error: Optional[str] = None
+    if configured_root:
+        cfg_ok, cfg_reason, cfg_stat = _validate_configured_storage_root(configured_root, home_dev)
+        if cfg_ok:
+            configured_stat = cfg_stat
+        else:
+            configured_error = cfg_reason
+
     external_vols = _discover_external_volumes() if auto_discover_external else []
 
     selected_path: Optional[str] = None
@@ -89,7 +160,7 @@ def evaluate_storage(
     status = "OK"
     reason = "internal_sufficient"
 
-    # 1. Explicit configured storage root takes precedence when healthy and writable/available
+    # 1. Explicit configured storage root takes precedence ONLY when verified mounted, writable & healthy
     if configured_stat and configured_stat["free_gb"] >= critical_halt_gb:
         selected_path = configured_stat["path"]
         selected_free = configured_stat["free_gb"]
@@ -104,8 +175,8 @@ def evaluate_storage(
         selected_path = str(internal_anchor)
         selected_free = internal_free
         status = "OK"
-        reason = "internal_sufficient"
-    # 3. Internal is below warn threshold -> auto-tier to largest healthy external volume
+        reason = "internal_sufficient" if not configured_error else f"internal_sufficient_after_{configured_error}"
+    # 3. Internal is below warn threshold -> auto-tier to largest healthy mounted external volume
     elif external_vols and external_vols[0]["free_gb"] >= internal_warn_gb:
         best = external_vols[0]
         selected_path = str(Path(best["path"]) / "worldforge-3d-data")
@@ -132,6 +203,7 @@ def evaluate_storage(
         },
         "internal": internal_stat,
         "configured": configured_stat,
+        "configured_error": configured_error,
         "discovered_external_count": len(external_vols),
         "selected_data_root": selected_path,
         "selected_free_gb": selected_free,

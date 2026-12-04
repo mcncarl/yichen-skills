@@ -1,6 +1,7 @@
 """Unified black-box CLI for WorldForge 3D (`python3 -m _core3d.cli <cmd>`).
 
 Always emits compact JSON on stdout so AI agents can consume results without reading source code.
+Omitted CLI flags honor `~/.config/worldforge-3d/profile.json` defaults while explicit flags win.
 """
 from __future__ import annotations
 
@@ -58,11 +59,15 @@ def cmd_providers(args: argparse.Namespace) -> int:
     cfg = load_config()
     reg = ProviderRegistry(cfg)
     if args.capability:
+        kwargs: Dict[str, Any] = {}
+        if args.mode:
+            kwargs["mode"] = args.mode
         routed = reg.route(
             capability=args.capability,
             allow_paid=not args.free_only,
             max_usd=args.max_usd,
             live_probe=args.live,
+            **kwargs,
         )
         return _emit(routed, 0 if routed["ok"] else 1)
     probes = {k: v.to_dict() for k, v in reg.probe_all(live=args.live).items()}
@@ -88,24 +93,35 @@ def cmd_storage(args: argparse.Namespace) -> int:
 
 
 def cmd_budget(args: argparse.Namespace) -> int:
+    cfg = load_config()
+    defs = cfg.get("defaults", {})
     res = estimate_screen_space_budget(
         object_height_m=args.height_m,
         min_camera_distance_m=args.distance_m,
         focal_length_mm=args.focal_mm,
         resolution_y=args.res_y,
+        hero_min_px=int(defs.get("pixel_budget_hero_px", 250)),
+        mid_min_px=int(defs.get("pixel_budget_mid_px", 100)),
     )
     return _emit(res, 0)
 
 
 def cmd_init_spec(args: argparse.Namespace) -> int:
+    cfg = load_config()
+    defs = cfg.get("defaults", {})
+    physics = args.physics if args.physics is not None else str(defs.get("physics_preset", "realistic"))
+    aspect = args.aspect if args.aspect is not None else str(defs.get("aspect_ratio", "16:9"))
+    fps = args.fps if args.fps is not None else int(defs.get("fps", 24))
     spec = build_default_world_spec(
         project_id=args.project_id,
         world_type=args.world_type,
         target_outputs=args.targets.split(","),
-        physics_preset=args.physics,
-        aspect_ratio=args.aspect,
-        fps=args.fps,
+        physics_preset=physics,
+        aspect_ratio=aspect,
+        fps=fps,
         max_spend_usd=args.max_usd,
+        hero_min_px=int(defs.get("pixel_budget_hero_px", 250)),
+        mid_min_px=int(defs.get("pixel_budget_mid_px", 100)),
     )
     check = validate_world_spec(spec)
     if not check["ok"]:
@@ -119,8 +135,11 @@ def cmd_init_spec(args: argparse.Namespace) -> int:
 
 
 def cmd_smooth(args: argparse.Namespace) -> int:
+    cfg = load_config()
+    defs = cfg.get("defaults", {})
+    fps = args.fps if args.fps is not None else float(defs.get("fps", 24.0))
     samples = json.loads(Path(args.samples_json).read_text(encoding="utf-8"))
-    res = evaluate_camera_smoothness(samples, fps=args.fps)
+    res = evaluate_camera_smoothness(samples, fps=fps)
     return _emit(res, 0 if res["ok"] else 1)
 
 
@@ -134,6 +153,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_prov = sub.add_parser("providers", help="List or route 3D providers by capability ($0)")
     p_prov.add_argument("--capability", "-c", help="Capability to route (img2mesh, rig, hdri, pbr, procedural, etc.)")
+    p_prov.add_argument("--mode", default=None, help="Optional provider mode (e.g. pro_normal, rapid)")
     p_prov.add_argument("--free-only", action="store_true", help="Restrict routing to $0 free providers")
     p_prov.add_argument("--max-usd", type=float, default=None, help="Maximum estimated USD per task")
     p_prov.add_argument("--live", action="store_true", help="Perform live zero-cost probes")
@@ -155,16 +175,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_sp.add_argument("--project-id", required=True)
     p_sp.add_argument("--world-type", default="real_city")
     p_sp.add_argument("--targets", default="cinema")
-    p_sp.add_argument("--physics", default="realistic")
-    p_sp.add_argument("--aspect", default="16:9")
-    p_sp.add_argument("--fps", type=int, default=24)
+    p_sp.add_argument("--physics", default=None, help="Override profile default physics preset")
+    p_sp.add_argument("--aspect", default=None, help="Override profile default aspect ratio")
+    p_sp.add_argument("--fps", type=int, default=None, help="Override profile default FPS")
     p_sp.add_argument("--max-usd", type=float, default=0.0)
     p_sp.add_argument("--out", default=None)
     p_sp.set_defaults(func=cmd_init_spec)
 
     p_sm = sub.add_parser("smooth", help="Evaluate C2 camera smoothness from sampled trajectory JSON")
     p_sm.add_argument("samples_json", help="Path to JSON array of {yaw, pitch, roll, speed, lens}")
-    p_sm.add_argument("--fps", type=float, default=24.0)
+    p_sm.add_argument("--fps", type=float, default=None, help="Override profile default FPS")
     p_sm.set_defaults(func=cmd_smooth)
 
     return p

@@ -34,31 +34,45 @@ def main() -> int:
     ap.add_argument("--focal-mm", type=float, default=35.0, help="Camera focal length in mm")
     ap.add_argument("--res-y", type=int, default=1080, help="Target vertical resolution in px")
     ap.add_argument("--capability", "-c", default=None, help="Capability to route (img2mesh, rig, hdri, pbr, ...)")
+    ap.add_argument("--mode", default=None, help="Optional provider mode (e.g. pro_normal, rapid)")
     ap.add_argument("--free-only", action="store_true", help="Restrict routing to $0 free providers")
     ap.add_argument("--max-usd", type=float, default=None, help="Per-task USD ceiling")
     ap.add_argument("--live", action="store_true", help="Perform live $0 probes")
     args = ap.parse_args()
 
+    cfg = load_config()
+    defs = cfg.get("defaults", {})
     out = {"ok": True}
+    allow_paid = not args.free_only
+
     if args.height_m is not None and args.distance_m is not None:
-        out["pixel_budget"] = estimate_screen_space_budget(
+        pb = estimate_screen_space_budget(
             object_height_m=args.height_m,
             min_camera_distance_m=args.distance_m,
             focal_length_mm=args.focal_mm,
             resolution_y=args.res_y,
+            hero_min_px=int(defs.get("pixel_budget_hero_px", 250)),
+            mid_min_px=int(defs.get("pixel_budget_mid_px", 100)),
         )
+        out["pixel_budget"] = pb
+        if not pb["allow_paid_ai"]:
+            allow_paid = False
+            out["paid_blocked_by_pixel_budget"] = True
+
     if args.capability:
-        reg = ProviderRegistry(load_config())
+        reg = ProviderRegistry(cfg)
+        route_kwargs = {"mode": args.mode} if args.mode else {}
         routed = reg.route(
             capability=args.capability,
-            allow_paid=not args.free_only,
+            allow_paid=allow_paid,
             max_usd=args.max_usd,
             live_probe=args.live,
+            **route_kwargs,
         )
         out["routing"] = routed
         out["ok"] = out["ok"] and routed["ok"]
     if "pixel_budget" not in out and "routing" not in out:
-        reg = ProviderRegistry(load_config())
+        reg = ProviderRegistry(cfg)
         out["providers"] = {k: v.to_dict() for k, v in reg.probe_all(live=args.live).items()}
 
     print(json.dumps(out, ensure_ascii=False))

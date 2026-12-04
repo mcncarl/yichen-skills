@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from _core3d.config import get_provider_plugin_dirs, load_config
 from _core3d.providers.base import (
@@ -40,6 +40,8 @@ class ProviderRegistry:
         self.providers[adapter.name] = adapter
         for cap, limit in (adapter.concurrency_limits or {}).items():
             self.limiter.configure(adapter.name, cap, limit)
+        for pool_name, limit in (adapter.quota_pools or {}).items():
+            self.limiter.configure(adapter.name, pool_name, limit)
 
     def _provider_cfg(self, name: str) -> Dict[str, Any]:
         return dict(self.config.get("providers", {}).get(name, {}))
@@ -129,6 +131,11 @@ class ProviderRegistry:
             out[name] = res
         return out
 
+    def acquire_slot(self, provider_name: str, capability: str, timeout: float = 30.0, **kwargs: Any):
+        adapter = self.providers.get(provider_name)
+        pool_key = adapter.resolve_pool_key(capability, **kwargs) if adapter else capability
+        return self.limiter.acquire(provider_name, pool_key, timeout=timeout)
+
     def route(
         self,
         capability: str,
@@ -137,7 +144,7 @@ class ProviderRegistry:
         live_probe: bool = False,
         **estimate_kwargs: Any,
     ) -> Dict[str, Any]:
-        """Select highest-priority healthy provider for a capability with automatic fallback chain."""
+        """Select highest-priority healthy provider for a capability with isolated fault handling."""
         candidates: List[Dict[str, Any]] = []
         selected: Optional[Dict[str, Any]] = None
 
@@ -146,28 +153,85 @@ class ProviderRegistry:
             if not adapter.supports(capability):
                 continue
             if self.breaker.is_open(name):
-                candidates.append({"provider": name, "eligible": False, "reason": "circuit_breaker_open"})
-                continue
-            est = adapter.estimate(capability, **estimate_kwargs)
-            if (not allow_paid) and est.estimated_usd > 0:
-                candidates.append({"provider": name, "eligible": False, "reason": "paid_disallowed", "estimate": est.to_dict()})
-                continue
-            if max_usd is not None and est.estimated_usd > max_usd:
-                candidates.append({"provider": name, "eligible": False, "reason": f"exceeds_max_usd_{max_usd}", "estimate": est.to_dict()})
+                candidates.append({"provider": name, "source": adapter.source, "eligible": False, "reason": "circuit_breaker_open"})
                 continue
 
-            probe = adapter.probe(live=live_probe)
+            try:
+                est = adapter.estimate(capability, **estimate_kwargs)
+            except Exception as exc:
+                candidates.append({
+                    "provider": name,
+                    "source": adapter.source,
+                    "eligible": False,
+                    "status": "error",
+                    "reason": "estimate_exception",
+                    "notes": f"Estimate exception: {exc}",
+                })
+                continue
+
+            if (not allow_paid) and est.estimated_usd > 0:
+                candidates.append({
+                    "provider": name,
+                    "source": adapter.source,
+                    "eligible": False,
+                    "reason": "paid_disallowed",
+                    "estimate": est.to_dict(),
+                })
+                continue
+            if max_usd is not None and est.estimated_usd > max_usd:
+                candidates.append({
+                    "provider": name,
+                    "source": adapter.source,
+                    "eligible": False,
+                    "reason": f"exceeds_max_usd_{max_usd}",
+                    "estimate": est.to_dict(),
+                })
+                continue
+
+            try:
+                probe = adapter.probe(live=live_probe)
+            except Exception as exc:
+                candidates.append({
+                    "provider": name,
+                    "source": adapter.source,
+                    "eligible": False,
+                    "status": "error",
+                    "reason": "probe_exception",
+                    "estimate": est.to_dict(),
+                    "notes": f"Probe exception: {exc}",
+                })
+                continue
+
+            eligible = bool(probe.available)
+            status = probe.status
+            notes = probe.notes
+
+            # Enforce task-specific balance sufficiency when balance_info is reported
+            if eligible and isinstance(probe.balance_info, dict):
+                avail_credits = probe.balance_info.get("credits")
+                if avail_credits is not None and est.credits is not None and avail_credits < est.credits:
+                    eligible = False
+                    status = "low_balance"
+                    notes = f"Insufficient credits ({avail_credits:g} available < {est.credits:g} required for {capability})."
+                avail_usd = probe.balance_info.get("usd")
+                if eligible and avail_usd is not None and est.estimated_usd > 0 and avail_usd < est.estimated_usd:
+                    eligible = False
+                    status = "low_balance"
+                    notes = f"Insufficient USD balance (${avail_usd:.2f} available < ${est.estimated_usd:.2f} required for {capability})."
+
+            pool_key = adapter.resolve_pool_key(capability, **estimate_kwargs)
             entry = {
                 "provider": name,
                 "source": adapter.source,
-                "eligible": probe.available,
-                "status": probe.status,
+                "eligible": eligible,
+                "status": status,
                 "estimate": est.to_dict(),
-                "concurrency_limit": self.limiter.get_limit(name, capability),
-                "notes": probe.notes,
+                "quota_pool": pool_key,
+                "concurrency_limit": self.limiter.get_limit(name, pool_key),
+                "notes": notes,
             }
             candidates.append(entry)
-            if probe.available and selected is None:
+            if eligible and selected is None:
                 selected = entry
 
         return {
