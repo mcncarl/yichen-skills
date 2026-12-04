@@ -1,6 +1,6 @@
 ﻿# THIRD_PARTY_NOTICES
 
-Last updated: 2026-08-25
+Last updated: 2026-12-05
 
 This repository references and adapts ideas/workflows from external projects.
 
@@ -164,6 +164,21 @@ This repository references and adapts ideas/workflows from external projects.
 - Provenance, license, and terms:
   - Assets fetched at runtime from Poly Haven are governed by Poly Haven's CC0 1.0 Public Domain dedication.
   - Optional external 3D generation APIs/CLIs remain subject to their respective providers' service terms, pricing, and rate limits.
+
+## 14) utelle/SQLite3MultipleCiphers
+
+- Upstream: https://github.com/utelle/SQLite3MultipleCiphers
+- Pinned commit: `7a7f16a5270e0157db43c8c3cfcf6088e11f72b1`
+- Source: `src/cipher_wxaes128.c`, `GenerateKeyAES128Cipher`
+- File copyright: (c) 2006-2024 Ulrich Telle
+- License: MIT; complete notice in `licenses/utelle-SQLite3MultipleCiphers-LICENSE.txt`
+- Usage in `yichen-wecom-local-vault/scripts/scan_dbkey_manager_frida_macos.py`:
+  - Python port of the wxSQLite3 AES128 PDF-style password-to-master derivation.
+  - The build-specific process scanner uses the derived master only after local
+    database first-page validation. No captured password, key, account data or
+    vendor application binary is distributed.
+- The third-party-derived KDF retains the upstream MIT notice; surrounding
+  project licensing is unchanged.
 
 ## Notes
 
