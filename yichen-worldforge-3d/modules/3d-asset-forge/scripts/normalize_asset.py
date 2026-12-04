@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Blender headless script: normalize imported GLB/GLTF, optionally inspect & re-export clean GLB.
+"""Blender headless script: normalize imported GLB/GLTF (static or rigged), inspect & export clean GLB.
 
 Usage:
   blender --background --factory-startup --python-exit-code 1 \
@@ -46,7 +46,7 @@ def main() -> int:
     from _core3d.asset_ops import (
         ensure_collection,
         link_only,
-        normalize_meshes,
+        normalize_hierarchy,
         remove_stray_helper_meshes,
         render_studio_inspect,
     )
@@ -55,29 +55,32 @@ def main() -> int:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(Path(args.input).resolve()))
 
-    removed_helpers = remove_stray_helper_meshes(bpy, list(bpy.data.objects))
-    meshes = [o for o in bpy.data.objects if o.type == "MESH"]
-    col = ensure_collection(bpy, "L30_normalized_asset")
-    for m in meshes:
-        link_only(m, col)
+    removed_helpers = remove_stray_helper_meshes(bpy, list(bpy.data.objects), strict_rig_only=True)
+    pre_armatures = [o for o in bpy.data.objects if o.type == "ARMATURE"]
+    pre_images = [i for i in bpy.data.images if i.size[0] > 0]
+    pre_actions = list(bpy.data.actions)
 
-    norm = normalize_meshes(bpy, meshes, target_height=args.target_height)
-    # Remove leftover empty parent wrappers after detaching meshes
-    for o in list(bpy.data.objects):
-        if o.type == "EMPTY":
-            bpy.data.objects.remove(o, do_unlink=True)
+    norm = normalize_hierarchy(bpy, list(bpy.data.objects), target_height=args.target_height)
+
+    export_objs = [o for o in bpy.data.objects if o.type in ("MESH", "ARMATURE")]
+    meshes = [o for o in export_objs if o.type == "MESH"]
+    col = ensure_collection(bpy, "L30_normalized_asset")
+    for obj in export_objs:
+        link_only(obj, col)
 
     out_path = Path(args.output).resolve()
     out_path.parent.mkdir(parents=True, exist_ok=True)
     for o in bpy.context.scene.objects:
-        o.select_set(o in meshes)
-    if meshes:
-        bpy.context.view_layer.objects.active = meshes[0]
+        o.select_set(o in export_objs)
+    if export_objs:
+        bpy.context.view_layer.objects.active = export_objs[0]
+
     bpy.ops.export_scene.gltf(
         filepath=str(out_path),
         export_format="GLB",
         use_selection=True,
         export_yup=True,
+        export_skins=True,
         export_animations=True,
         export_texcoords=True,
         export_normals=True,
@@ -89,7 +92,14 @@ def main() -> int:
         Path(args.inspect_prefix).parent.mkdir(parents=True, exist_ok=True)
         inspect_res = render_studio_inspect(bpy, meshes, args.inspect_prefix, facing=args.facing)
 
-    rt = verify_glb_roundtrip(bpy, str(out_path), expected_min_meshes=len(meshes))
+    rt = verify_glb_roundtrip(
+        bpy,
+        str(out_path),
+        expected_min_meshes=len(meshes),
+        expected_min_armatures=len(pre_armatures),
+        expected_min_images=len(pre_images),
+        expected_min_actions=len(pre_actions),
+    )
     report = {
         "ok": bool(norm.get("ok") and rt.get("pass")),
         "removed_helpers": removed_helpers,

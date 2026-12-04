@@ -33,7 +33,14 @@ def main() -> int:
     ap.add_argument("--frames-dir", default=None, help="Directory holding rendered frame_XXXX.png files")
     ap.add_argument("--start", type=int, default=1)
     ap.add_argument("--end", type=int, default=100)
-    ap.add_argument("--chunk-size", type=int, default=250)
+    ap.add_argument("--chunk-size", type=int, default=None, help="Override profile default render_chunk_frames")
+    ap.add_argument(
+        "--audit",
+        "--require-complete",
+        dest="audit_mode",
+        action="store_true",
+        help="Enforce pre-encoding frame completeness (exit non-zero if any frame is missing, zero-byte, or .part)",
+    )
     ap.add_argument("--emit-cloud-preflight", default=None, help="Write Linux cloud GPU 10s preflight shell script")
     args = ap.parse_args()
 
@@ -48,6 +55,9 @@ def main() -> int:
 
     cfg = load_config()
     st_cfg = cfg["storage"]
+    defs = cfg.get("defaults", {})
+    chunk_size = args.chunk_size if args.chunk_size is not None else int(defs.get("render_chunk_frames", 250))
+
     storage = evaluate_storage(
         project_root=Path(args.frames_dir).expanduser() if args.frames_dir else None,
         configured_root=st_cfg.get("storage_root"),
@@ -55,15 +65,26 @@ def main() -> int:
         critical_halt_gb=float(st_cfg.get("critical_halt_gb", 10.0)),
         auto_discover_external=bool(st_cfg.get("auto_discover_external", True)),
     )
-    chunks = plan_render_chunks(args.start, args.end, args.chunk_size)
+    chunks = plan_render_chunks(args.start, args.end, chunk_size)
     audit = (
         audit_rendered_frames(Path(args.frames_dir).expanduser(), args.start, args.end)
         if args.frames_dir
         else None
     )
+
+    ok = bool(storage["ok"])
+    mode = "audit" if args.audit_mode else "plan"
+    if args.audit_mode:
+        if audit is None:
+            ok = False
+        else:
+            ok = ok and bool(audit["complete"])
+
     out = {
-        "ok": storage["ok"],
+        "ok": ok,
+        "mode": mode,
         "storage": storage,
+        "chunk_size": chunk_size,
         "chunk_count": len(chunks),
         "chunks": chunks,
         "frame_audit": audit,

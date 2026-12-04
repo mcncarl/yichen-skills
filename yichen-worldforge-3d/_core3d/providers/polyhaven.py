@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 import json
+import os
+import re
+import shutil
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -11,6 +14,27 @@ from _core3d.providers.base import Capability, EstimateResult, ProbeResult, Prov
 
 API_BASE = "https://api.polyhaven.com"
 USER_AGENT = "YichenWorldForge3D/0.1 (+https://github.com/mcncarl/yichen-skills)"
+_SAFE_ASSET_ID_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
+
+
+def _validate_asset_id(asset_id: str) -> str:
+    if not isinstance(asset_id, str) or not _SAFE_ASSET_ID_RE.match(asset_id) or ".." in asset_id:
+        raise ValueError(f"Unsafe Poly Haven asset_id: {asset_id!r}")
+    return asset_id
+
+
+def _resolve_contained_path(base_dir: Path, rel_path: str) -> Path:
+    """Resolve `rel_path` strictly inside `base_dir` (blocks `..`, absolute paths, and symlink escapes)."""
+    if not isinstance(rel_path, str) or not rel_path.strip():
+        raise ValueError(f"Empty download path: {rel_path!r}")
+    rel = Path(rel_path)
+    if rel.is_absolute() or ".." in rel.parts:
+        raise ValueError(f"Unsafe path outside target directory: {rel_path!r}")
+    base_real = base_dir.resolve()
+    dest_real = (base_real / rel).resolve()
+    if dest_real == base_real or not dest_real.is_relative_to(base_real):
+        raise ValueError(f"Resolved path escapes target directory: {rel_path!r} -> {dest_real}")
+    return dest_real
 
 
 def _get_json(url: str, timeout: float = 12.0) -> Any:
@@ -92,37 +116,54 @@ class PolyHavenProvider(ProviderAdapter):
         rows.sort(key=lambda r: r["download_count"], reverse=True)
         return rows[:limit]
 
-    def download_file(self, url: str, dest: Path) -> Path:
+    def download_file(self, url: str, dest: Path, chunk_bytes: int = 1024 * 1024) -> Path:
+        """Stream download to a `.part` file in bounded chunks and atomically replace `dest`."""
         dest.parent.mkdir(parents=True, exist_ok=True)
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
         part = dest.with_name(dest.name + ".part")
         with urllib.request.urlopen(req, timeout=45.0) as resp, open(part, "wb") as fh:
-            fh.write(resp.read())
+            shutil.copyfileobj(resp, fh, length=chunk_bytes)
+            fh.flush()
+            os.fsync(fh.fileno())
         part.replace(dest)
         return dest
 
     def fetch_hdri(self, asset_id: str, out_dir: Path, resolution: str = "1k") -> Dict[str, Any]:
-        files = _get_json(f"{API_BASE}/files/{asset_id}")
-        hdri_info = files["hdri"][resolution]["hdr"]
-        dest = out_dir / f"{asset_id}_{resolution}.hdr"
+        safe_id = _validate_asset_id(asset_id)
+        safe_res = _validate_asset_id(resolution)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        dest = _resolve_contained_path(out_dir, f"{safe_id}_{safe_res}.hdr")
+        files = _get_json(f"{API_BASE}/files/{safe_id}")
+        hdri_info = files["hdri"][safe_res]["hdr"]
         self.download_file(hdri_info["url"], dest)
-        return {"asset_id": asset_id, "type": "hdri", "resolution": resolution, "path": str(dest)}
+        return {"asset_id": safe_id, "type": "hdri", "resolution": safe_res, "path": str(dest)}
 
     def fetch_model_gltf(self, asset_id: str, out_dir: Path, resolution: str = "1k") -> Dict[str, Any]:
-        files = _get_json(f"{API_BASE}/files/{asset_id}")
-        gltf_spec = files["gltf"][resolution]["gltf"]
-        model_dir = out_dir / asset_id
-        main_path = model_dir / f"{asset_id}_{resolution}.gltf"
+        safe_id = _validate_asset_id(asset_id)
+        safe_res = _validate_asset_id(resolution)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        model_dir = _resolve_contained_path(out_dir, safe_id)
+        model_dir.mkdir(parents=True, exist_ok=True)
+
+        files = _get_json(f"{API_BASE}/files/{safe_id}")
+        gltf_spec = files["gltf"][safe_res]["gltf"]
+        main_path = _resolve_contained_path(model_dir, f"{safe_id}_{safe_res}.gltf")
+
+        # Pre-validate ALL manifest include paths before downloading anything
+        validated_includes: List[tuple[Path, str]] = []
+        for rel_path, meta in (gltf_spec.get("include") or {}).items():
+            sub_dest = _resolve_contained_path(model_dir, rel_path)
+            validated_includes.append((sub_dest, meta["url"]))
+
         self.download_file(gltf_spec["url"], main_path)
         included: List[str] = []
-        for rel_path, meta in (gltf_spec.get("include") or {}).items():
-            sub_dest = model_dir / rel_path
-            self.download_file(meta["url"], sub_dest)
+        for sub_dest, sub_url in validated_includes:
+            self.download_file(sub_url, sub_dest)
             included.append(str(sub_dest))
         return {
-            "asset_id": asset_id,
+            "asset_id": safe_id,
             "type": "model",
-            "resolution": resolution,
+            "resolution": safe_res,
             "gltf_path": str(main_path),
             "included_files": included,
         }

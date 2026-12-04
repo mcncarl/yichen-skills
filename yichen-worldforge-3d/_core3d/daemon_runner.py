@@ -77,7 +77,7 @@ def audit_rendered_frames(
 def spawn_detached_command(
     cmd: Sequence[str], log_path: Optional[Path] = None, cwd: Optional[Path] = None
 ) -> Dict[str, Any]:
-    """Double-fork + setsid detached launcher that survives parent agent shell termination."""
+    """Double-fork + setsid detached launcher that verifies actual child startup before returning."""
     cmd_list = [str(c) for c in cmd]
     log_str = str(log_path) if log_path else None
     cwd_str = str(cwd) if cwd else None
@@ -86,43 +86,93 @@ def spawn_detached_command(
         creationflags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
             subprocess, "CREATE_NEW_PROCESS_GROUP", 0
         )
-        out_fh = open(log_str, "ab") if log_str else subprocess.DEVNULL
-        proc = subprocess.Popen(
-            cmd_list,
-            cwd=cwd_str,
-            stdin=subprocess.DEVNULL,
-            stdout=out_fh,
-            stderr=subprocess.STDOUT if log_str else subprocess.DEVNULL,
-            creationflags=creationflags,
-        )
-        return {"ok": True, "mode": "windows_detached", "pid": proc.pid, "cmd": cmd_list}
+        try:
+            out_fh = open(log_str, "ab") if log_str else subprocess.DEVNULL
+            proc = subprocess.Popen(
+                cmd_list,
+                cwd=cwd_str,
+                stdin=subprocess.DEVNULL,
+                stdout=out_fh,
+                stderr=subprocess.STDOUT if log_str else subprocess.DEVNULL,
+                creationflags=creationflags,
+            )
+            return {"ok": True, "mode": "windows_detached", "pid": proc.pid, "cmd": cmd_list}
+        except Exception as exc:
+            return {"ok": False, "mode": "windows_detached", "pid": None, "error": str(exc), "cmd": cmd_list}
 
     launcher = f"""
-import os, subprocess, sys
+import json, os, subprocess, sys
+r_fd, w_fd = os.pipe()
 pid = os.fork()
 if pid > 0:
-    os._exit(0)
+    os.close(w_fd)
+    chunks = []
+    while True:
+        buf = os.read(r_fd, 4096)
+        if not buf:
+            break
+        chunks.append(buf)
+    os.close(r_fd)
+    try:
+        os.waitpid(pid, 0)
+    except ChildProcessError:
+        pass
+    raw = b"".join(chunks).decode("utf-8", errors="replace").strip()
+    if not raw:
+        print(json.dumps({{"ok": False, "pid": None, "error": "detached grandchild exited without status"}}))
+        sys.exit(1)
+    print(raw)
+    data = json.loads(raw)
+    sys.exit(0 if data.get("ok") else 1)
+
+os.close(r_fd)
 os.setsid()
 pid2 = os.fork()
 if pid2 > 0:
+    os.close(w_fd)
     os._exit(0)
+
 log_path = {log_str!r}
-out_fd = open(log_path, "ab") if log_path else subprocess.DEVNULL
-subprocess.Popen(
-    {cmd_list!r},
-    cwd={cwd_str!r},
-    stdin=subprocess.DEVNULL,
-    stdout=out_fd,
-    stderr=subprocess.STDOUT if log_path else subprocess.DEVNULL,
-    start_new_session=True,
-)
-os._exit(0)
+try:
+    out_fd = open(log_path, "ab") if log_path else subprocess.DEVNULL
+    child = subprocess.Popen(
+        {cmd_list!r},
+        cwd={cwd_str!r},
+        stdin=subprocess.DEVNULL,
+        stdout=out_fd,
+        stderr=subprocess.STDOUT if log_path else subprocess.DEVNULL,
+        start_new_session=True,
+        close_fds=True,
+    )
+    if out_fd is not subprocess.DEVNULL:
+        out_fd.close()
+    payload = json.dumps({{"ok": True, "pid": child.pid, "error": None}}).encode("utf-8")
+    os.write(w_fd, payload)
+    os.close(w_fd)
+    os._exit(0)
+except Exception as exc:
+    payload = json.dumps({{"ok": False, "pid": None, "error": f"{{type(exc).__name__}}: {{exc}}"}}).encode("utf-8")
+    try:
+        os.write(w_fd, payload)
+        os.close(w_fd)
+    except OSError:
+        pass
+    os._exit(1)
 """
     t0 = time.perf_counter()
     proc = subprocess.run([sys.executable, "-c", launcher], capture_output=True, text=True, timeout=15)
+    receipt: Dict[str, Any] = {}
+    if proc.stdout.strip():
+        try:
+            receipt = json.loads(proc.stdout.strip().splitlines()[-1])
+        except json.JSONDecodeError:
+            receipt = {}
+    ok = proc.returncode == 0 and bool(receipt.get("ok"))
     return {
-        "ok": proc.returncode == 0,
+        "ok": ok,
         "mode": "posix_double_fork_setsid",
+        "pid": receipt.get("pid"),
+        "error": receipt.get("error") or (proc.stderr.strip() or None if not ok else None),
         "launcher_exit": proc.returncode,
         "elapsed_ms": round((time.perf_counter() - t0) * 1000.0, 1),
         "stderr": proc.stderr.strip(),

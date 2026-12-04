@@ -1,4 +1,4 @@
-"""Universal Provider interfaces, capability tags, circuit breaker, and concurrency limiter."""
+"""Universal Provider interfaces, capability tags, circuit breaker, and shared-pool concurrency limiter."""
 from __future__ import annotations
 
 import threading
@@ -109,28 +109,28 @@ class CircuitBreaker:
 
 
 class ConcurrencyLimiter:
-    """Enforces strict per-provider, per-capability concurrency caps (e.g., Hunyuan Pro=3, Post=1)."""
+    """Enforces strict per-provider, per-pool/capability concurrency caps (e.g., Hunyuan Pro=3, Rapid/Post=1)."""
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
         self._semaphores: Dict[Tuple[str, str], threading.BoundedSemaphore] = {}
         self._limits: Dict[Tuple[str, str], int] = {}
 
-    def configure(self, provider_name: str, capability: str, max_concurrent: int) -> None:
+    def configure(self, provider_name: str, pool_or_capability: str, max_concurrent: int) -> None:
         if max_concurrent < 1:
             raise ValueError("max_concurrent must be >= 1")
-        key = (provider_name, capability)
+        key = (provider_name, pool_or_capability)
         with self._lock:
             self._limits[key] = max_concurrent
             self._semaphores[key] = threading.BoundedSemaphore(max_concurrent)
 
-    def get_limit(self, provider_name: str, capability: str, default: int = 4) -> int:
+    def get_limit(self, provider_name: str, pool_or_capability: str, default: int = 4) -> int:
         with self._lock:
-            return self._limits.get((provider_name, capability), default)
+            return self._limits.get((provider_name, pool_or_capability), default)
 
     @contextmanager
-    def acquire(self, provider_name: str, capability: str, timeout: float = 30.0) -> Iterator[None]:
-        key = (provider_name, capability)
+    def acquire(self, provider_name: str, pool_or_capability: str, timeout: float = 30.0) -> Iterator[None]:
+        key = (provider_name, pool_or_capability)
         with self._lock:
             sem = self._semaphores.get(key)
         if sem is None:
@@ -138,7 +138,7 @@ class ConcurrencyLimiter:
             return
         ok = sem.acquire(timeout=timeout)
         if not ok:
-            raise TimeoutError(f"Concurrency limit reached for {provider_name}:{capability}")
+            raise TimeoutError(f"Concurrency limit reached for {provider_name}:{pool_or_capability}")
         try:
             yield
         finally:
@@ -150,6 +150,7 @@ class ProviderAdapter(ABC):
     cost_tier: str = "free"  # "free", "paid", "hybrid", "local_gpu"
     capabilities: Tuple[str, ...] = ()
     concurrency_limits: Dict[str, int] = {}
+    quota_pools: Dict[str, int] = {}
     source: str = "builtin"
 
     def __init__(self, config: Optional[Dict[str, Any]] = None) -> None:
@@ -157,6 +158,10 @@ class ProviderAdapter(ABC):
 
     def supports(self, capability: str) -> bool:
         return capability in self.capabilities
+
+    def resolve_pool_key(self, capability: str, **kwargs: Any) -> str:
+        """Map `(capability, kwargs)` to a concurrency quota pool key (defaults to `capability`)."""
+        return capability
 
     @abstractmethod
     def probe(self, live: bool = False) -> ProbeResult:
