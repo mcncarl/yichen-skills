@@ -10,8 +10,8 @@ Created and maintained by **逸尘 (Yichen)**, a serial entrepreneur born in 200
 
 - Personal website: [yichen.ai](https://yichen.ai/) · [About me](https://yichen.ai/about/)
 - Social media: [X](https://x.com/gengdaJ) · [YouTube](https://www.youtube.com/@yichenai) · [Douyin](https://v.douyin.com/diF63UgPZtI) · [Xiaohongshu](https://xhslink.com/m/3eiF47bau17)
-- WeChat: `yichen10801`; backup: `yichen365ai`
-- When adding me, please include `GitHub` in the verification message
+- Email: [gengdajin1101@gmail.com](mailto:gengdajin1101@gmail.com)
+- WeChat: `yichen10801`; backup: `yichen365ai` (please include `GitHub` in the verification message)
 
 See [yichen.ai](https://yichen.ai/) for current personal information, products, services, and contact details.
 
@@ -19,9 +19,9 @@ See [yichen.ai](https://yichen.ai/) for current personal information, products, 
 
 This repository is available only for personal learning and non-commercial personal use. Commercial use—including client delivery, paid products or services, internal company deployment, marketplace packaging, and course bundling—requires the author's prior explicit written authorization.
 
-To request commercial authorization, contact me on WeChat at `yichen10801` and include `Commercial Authorization` in the verification message. Sending a contact request does not itself grant permission; commercial use is allowed only after you receive explicit written authorization.
+To request commercial authorization, contact me by email at [gengdajin1101@gmail.com](mailto:gengdajin1101@gmail.com) (subject: `Commercial Authorization`) or on WeChat at `yichen10801` (include `Commercial Authorization` in the verification message). Sending an email or contact request does not itself grant permission; commercial use is allowed only after you receive explicit written authorization.
 
-Join **TradeWinds**, Yichen’s paid community, to unlock commercial authorization for all Skills in this repository and connect with more peers born in 2005 or later and experienced practitioners with proven results. Contact Yichen on WeChat (`yichen10801`) for membership pricing. The specific scope is subject to written authorization; third-party components remain governed by their original licenses.
+Join **TradeWinds**, Yichen’s paid community, to unlock commercial authorization for all Skills in this repository and connect with more peers born in 2005 or later and experienced practitioners with proven results. Contact Yichen by email ([gengdajin1101@gmail.com](mailto:gengdajin1101@gmail.com)) or WeChat (`yichen10801`) for membership pricing. The specific scope is subject to written authorization; third-party components remain governed by their original licenses.
 
 ## What This Repo Does
 
@@ -627,7 +627,7 @@ If you ever exposed real cookies in a public repo, rotate them immediately.
 
 ## For Redistributors
 
-This repository is published for personal learning and non-commercial personal use only. Do not use it for commercial services, client delivery, paid products, internal company toolkits, marketplace packages, courses, or any other revenue-generating purpose without explicit written permission. To request commercial authorization, contact the author on WeChat at `yichen365ai` and include `Commercial Authorization` in the verification message.
+This repository is published for personal learning and non-commercial personal use only. Do not use it for commercial services, client delivery, paid products, internal company toolkits, marketplace packages, courses, or any other revenue-generating purpose without explicit written permission. To request commercial authorization, contact the author by email at [gengdajin1101@gmail.com](mailto:gengdajin1101@gmail.com) (subject: `Commercial Authorization`) or on WeChat at `yichen10801` (backup: `yichen365ai`, verification message: `Commercial Authorization`).
 
 If you fork for personal study, keep at least:
 - `README.md`
