@@ -1,4 +1,5 @@
 import importlib.util
+import json
 import pathlib
 import sys
 import unittest
@@ -49,7 +50,7 @@ class AihotAdapterTests(unittest.TestCase):
     def test_fetch_json_rejects_redirects_before_following_them(self):
         handler = ADAPTER.RejectRedirects()
         redirected = handler.redirect_request(
-            Request(f"{ADAPTER.BASE_URL}/api/public/items"),
+            Request(f"{ADAPTER.BASE_URL}/api/v1/items"),
             None,
             302,
             "Found",
@@ -59,13 +60,14 @@ class AihotAdapterTests(unittest.TestCase):
         self.assertIsNone(redirected)
 
     def test_fetch_json_reads_one_bounded_response(self):
-        opener = FakeOpener(b'{"items": []}')
+        opener = FakeOpener(b'{"schemaVersion": 1, "items": []}')
         payload = ADAPTER.fetch_json(
-            f"{ADAPTER.BASE_URL}/api/public/items",
+            f"{ADAPTER.BASE_URL}/api/v1/items",
             7,
             opener=opener,
         )
-        self.assertEqual(payload, {"items": []})
+        self.assertEqual(payload, {"schemaVersion": 1, "items": []})
+        self.assertEqual(opener.requests[0][0].get_header("User-agent"), ADAPTER.USER_AGENT)
         self.assertEqual(
             opener.response.read_limit,
             ADAPTER.MAX_RESPONSE_BYTES + 1,
@@ -76,7 +78,7 @@ class AihotAdapterTests(unittest.TestCase):
         opener = FakeOpener(b"x" * (ADAPTER.MAX_RESPONSE_BYTES + 1))
         with self.assertRaisesRegex(ValueError, "maximum allowed size"):
             ADAPTER.fetch_json(
-                f"{ADAPTER.BASE_URL}/api/public/items",
+                f"{ADAPTER.BASE_URL}/api/v1/items",
                 7,
                 opener=opener,
             )
@@ -356,7 +358,7 @@ class AihotAdapterTests(unittest.TestCase):
         self.assertEqual(coverage["rejected_count"], 0)
         self.assertEqual(result["request"]["time_range"]["since"], "2026-07-30T00:00:00Z")
 
-    def test_run_items_checks_the_same_since_it_requests(self):
+    def test_run_items_narrows_the_v1_window_locally(self):
         now = datetime(2026, 7, 31, 12, 0, 0, 654321, tzinfo=timezone.utc)
         requested = []
 
@@ -382,8 +384,10 @@ class AihotAdapterTests(unittest.TestCase):
             category=None, timeout=20, query="AI news",
         )
         result = ADAPTER.run_items(args, now, fetch)
-        since = parse_qs(urlsplit(requested[0]).query)["since"][0]
-        self.assertEqual(since, "2026-07-30T12:00:00Z")
+        params = parse_qs(urlsplit(requested[0]).query)
+        self.assertEqual(params["window"], ["24h"])
+        self.assertEqual(params["by"], ["published"])
+        self.assertNotIn("since", params)
         self.assertEqual(
             [item["url"] for item in result["candidates"]],
             ["https://example.com/boundary"],
@@ -401,13 +405,15 @@ class AihotAdapterTests(unittest.TestCase):
 
     def _page(self, index, has_next, cursor):
         return {
+            "schemaVersion": 1,
             "items": [{
                 "title": f"item {index}",
-                "url": f"https://example.com/item-{index}",
+                "links": {"original": f"https://example.com/item-{index}",
+                          "aihot": f"https://aihot.news/items/{index}"},
+                "source": {"name": "Example"},
                 "publishedAt": "2026-07-31T11:00:00Z",
             }],
-            "hasNext": has_next,
-            "nextCursor": cursor,
+            "page": {"count": 1, "hasMore": has_next, "nextCursor": cursor},
         }
 
     def test_max_pages_follows_opaque_cursor_until_has_next_is_false(self):
@@ -424,7 +430,7 @@ class AihotAdapterTests(unittest.TestCase):
         self.assertNotIn("cursor", parse_qs(urlsplit(requested[0]).query))
         self.assertEqual(parse_qs(urlsplit(requested[1]).query)["cursor"], ["opaque+/=token"])
         self.assertEqual(parse_qs(urlsplit(requested[2]).query)["cursor"], ["second"])
-        self.assertEqual(parse_qs(urlsplit(requested[0]).query)["take"], ["100"])
+        self.assertEqual(parse_qs(urlsplit(requested[0]).query)["limit"], ["100"])
         self.assertEqual(len(result["candidates"]), 3)
         self.assertEqual(result["coverage"][0]["pages_fetched"], 3)
         self.assertFalse(result["coverage"][0]["truncated"])
@@ -532,7 +538,7 @@ class AihotAdapterTests(unittest.TestCase):
         )
         self.assertEqual(result["coverage"][0]["unknown_category_count"], 1)
 
-    def test_items_url_contains_browser_api_parameters(self):
+    def test_items_url_contains_v1_api_parameters(self):
         url = ADAPTER.build_url(
             feed="selected",
             days=3,
@@ -542,10 +548,16 @@ class AihotAdapterTests(unittest.TestCase):
             date=None,
             now=datetime(2026, 7, 31, tzinfo=timezone.utc),
         )
-        self.assertIn("/api/public/items?", url)
+        self.assertTrue(url.startswith("https://aihot.news/api/v1/items?"))
         self.assertIn("mode=selected", url)
         self.assertIn("q=OpenAI", url)
         self.assertIn("category=ai-models", url)
+        params = parse_qs(urlsplit(url).query)
+        self.assertEqual(params["window"], ["7d"])
+        self.assertEqual(params["by"], ["published"])
+        self.assertEqual(params["limit"], ["20"])
+        self.assertNotIn("take", params)
+        self.assertNotIn("since", params)
 
     def test_daily_url_can_target_a_date(self):
         url = ADAPTER.build_url(
@@ -557,7 +569,112 @@ class AihotAdapterTests(unittest.TestCase):
             date="2026-07-30",
             now=datetime(2026, 7, 31, tzinfo=timezone.utc),
         )
-        self.assertEqual(url, "https://aihot.virxact.com/api/public/daily/2026-07-30")
+        self.assertEqual(url, "https://aihot.news/api/v1/dailies/2026-07-30")
+
+    def test_daily_url_defaults_to_latest(self):
+        url = ADAPTER.build_url(feed="daily", days=1, limit=20, keyword=None,
+                                category=None, date=None, now=ADAPTER.utc_now())
+        self.assertEqual(url, "https://aihot.news/api/v1/dailies/latest")
+
+    def test_v1_original_links_source_and_provenance_are_preserved(self):
+        payload = self._page(1, False, None)
+        raw = payload["items"][0]
+        raw.update(originalTitle="Original title", category="opinion",
+                   discoveredAt="2026-07-31T11:01:00Z",
+                   attribution={"name": "AIHOT", "url": "https://aihot.news"})
+        result = ADAPTER.normalize_items(payload, query="AI", limit=20, days=1,
+                                         feed="selected", retrieved_at="2026-07-31T12:00:00Z")
+        item = result["candidates"][0]
+        fields = item["platform_fields"]["aihot"]
+        self.assertEqual(item["url"], raw["links"]["original"])
+        self.assertEqual(fields["aihot_url"], raw["links"]["aihot"])
+        self.assertEqual(fields["source_name"], "Example")
+        self.assertEqual(fields["original_title"], "Original title")
+        self.assertIsNone(fields["title_en"])
+        self.assertEqual(fields["discovered_at"], raw["discoveredAt"])
+        self.assertEqual(fields["category"], "opinion")
+        self.assertEqual(fields["attribution"], raw["attribution"])
+
+    def test_v1_bad_original_never_falls_back_to_safe_aggregate_or_legacy_url(self):
+        for original in (None, "http://127.0.0.1/private", "file:///etc/passwd"):
+            with self.subTest(original=original):
+                raw = {"title": "invalid", "url": "https://example.com/legacy",
+                       "links": {"original": original, "aihot": "https://aihot.news"}}
+                with self.assertRaises(ValueError):
+                    ADAPTER.normalize_raw_candidate(raw)
+
+    def test_v1_short_window_uses_discovery_fallback_without_faking_publication(self):
+        payload = self._page(1, False, None)
+        payload["items"] = [
+            {"title": "old discovery", "publishedAt": None,
+             "discoveredAt": "2026-07-25T12:00:00Z",
+             "links": {"original": "https://example.com/old"}},
+            {"title": "boundary discovery", "publishedAt": None,
+             "discoveredAt": "2026-07-29T12:00:00Z",
+             "links": {"original": "https://example.com/boundary"}},
+            {"title": "old publication, newly discovered",
+             "publishedAt": "2026-07-25T12:00:00Z",
+             "discoveredAt": "2026-07-31T11:00:00Z",
+             "links": {"original": "https://example.com/old-published"}},
+        ]
+        requested = []
+
+        def fetch(url, timeout):
+            requested.append(url)
+            return payload
+
+        args = Namespace(keyword=[], feed="selected", days=2, limit=10, category=None,
+                         timeout=20, query="AI news")
+        result = ADAPTER.run_items(args, datetime(2026, 7, 31, 12, tzinfo=timezone.utc), fetch)
+        self.assertEqual(parse_qs(urlsplit(requested[0]).query)["window"], ["7d"])
+        self.assertEqual([item["url"] for item in result["candidates"]],
+                         ["https://example.com/boundary"])
+        self.assertIsNone(result["candidates"][0]["published_at"])
+        self.assertEqual(result["coverage"][0]["outside_window_count"], 2)
+        self.assertEqual(result["coverage"][0]["time_unverified_count"], 1)
+
+    def test_v1_daily_unwraps_report_and_keeps_unique_highlights(self):
+        row = self._page(1, False, None)["items"][0]
+        extra = self._page(2, False, None)["items"][0]
+        payload = {"schemaVersion": 1, "report": {
+            "date": "2026-07-31", "sections": [{"label": "观点", "items": [row]}],
+            "flashes": [row], "highlights": [row, extra],
+            "windowStart": "2026-07-30T00:00:00Z", "windowEnd": "2026-07-31T00:00:00Z",
+        }}
+        result = ADAPTER.normalize_daily(payload, query="daily", limit=10,
+                                         retrieved_at="2026-07-31T12:00:00Z")
+        self.assertEqual(len(result["candidates"]), 2)
+        self.assertEqual(result["coverage"][0]["duplicate_count"], 2)
+        self.assertEqual(result["candidates"][0]["platform_fields"]["aihot"]["category"], "opinion")
+
+    def test_v1_bad_pagination_fails_instead_of_claiming_complete(self):
+        for page in (None, {}, {"hasMore": "false"}, {"hasMore": True, "nextCursor": None},
+                     {"hasMore": True, "nextCursor": 123}):
+            with self.subTest(page=page):
+                with self.assertRaises(ValueError):
+                    ADAPTER.pagination({"schemaVersion": 1, "page": page})
+
+    def test_v1_repeated_cursor_is_rejected_before_third_request(self):
+        fetch, requests = self._paged_fetch([self._page(1, True, "same"),
+                                           self._page(2, True, "same")])
+        with self.assertRaisesRegex(ValueError, "repeated"):
+            ADAPTER.fetch_item_pages("https://aihot.news/api/v1/items", lambda c: c,
+                                      fetch, 20, 10)
+        self.assertEqual(len(requests), 2)
+
+    def test_fetch_json_requires_supported_schema(self):
+        for version in (None, True, 2, "1"):
+            with self.subTest(version=version):
+                opener = FakeOpener(json.dumps({"schemaVersion": version}).encode())
+                with self.assertRaisesRegex(ValueError, "schemaVersion"):
+                    ADAPTER.fetch_json("https://aihot.news/api/v1/items", 20, opener=opener)
+
+    def test_v1_daily_requires_report_object(self):
+        for report in (None, [], "bad"):
+            with self.subTest(report=report):
+                with self.assertRaisesRegex(ValueError, "report object"):
+                    ADAPTER.normalize_daily({"schemaVersion": 1, "report": report},
+                                             query="daily", limit=10, retrieved_at="now")
 
 
 if __name__ == "__main__":
