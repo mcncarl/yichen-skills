@@ -44,6 +44,7 @@ Join **TradeWinds**, Yichen’s paid community, to unlock commercial authorizati
 17. Create authorized WeCom documents and manage todos, meetings, and schedules through the official CLI without controlling the desktop app (`yichen-wecom-operations`)
 18. Turn one public X Post or Thread URL into verified 3:4 image slices and a finished video that embeds complete native video visuals and preserves their original audio when present (`yichen-x-slicer`)
 19. Orchestrate ChatGPT Pro research, architecture, and read-only project review while Codex alone edits and tests (`codex-chatgpt`)
+20. Plan, generate, normalize, physics-verify, and deliver end-to-end 3D worlds and assets across Blender 4.2/5.x, Three.js Web3D, and Godot/Unity/Unreal with zero-key CC0 out-of-the-box support and extensible local provider plugins (`yichen-worldforge-3d`)
 
 ## Included Skills
 
@@ -256,6 +257,18 @@ Turn one public X status URL into finished social assets:
 
 Install this Skill directly with `npx skills add mcncarl/yichen-skills --skill yichen-x-slicer`.
 
+### `yichen-worldforge-3d` — Yichen WorldForge 3D
+
+Universal, fault-tolerant 3D production suite and pure-stdlib Python kernel (`_core3d`) for AI coding agents across Blender 4.2/5.x, Three.js Web3D, and Godot/Unity/Unreal:
+
+- Organizes 8 modular workflows (`3d-director`, `3d-world-genesis`, `3d-asset-forge`, `3d-scene-assembly`, `3d-physics-qa`, `3d-target-cinema`, `3d-target-webgame`, `3d-target-engine`) behind one single-entry `SKILL.md` with zero nested `SKILL.md` conflicts
+- Starts with a zero-cost hardware, Blender version, 3-tier disk watermark, and provider doctor (`doctor.py`) plus a 5-dimension Gate 0 contract and screen-space pixel budget lock before any paid spend
+- Works out of the box at `$0` with zero API keys using Poly Haven CC0 (`api.polyhaven.com`) and offline Blender procedural fallback, while supporting official BYOK/Web-handoff providers (Tencent Cloud Hunyuan 3D with strict 1–3 concurrency caps, Tripo3D, Meshy, Scenario MCP, self-hosted local GPU endpoints)
+- Supports automatic external drop-in provider plugins and machine storage routing outside Git in `~/.config/worldforge-3d/` (`profile.json` + `providers.d/*.py`)
+- Enforces fail-closed Blender 4.2/5.x normalization (`rotation_mode='XYZ'`, dirty-parent detach, stray `Icosphere` cleanup, anti-plastic roughness clamp), evaluated `depsgraph` world BVH grounding/camera clearance, GLB round-trip checks, C2 camera smoothness metrics, and double-fork `setsid` chunked render supervision
+
+Install this Skill directly with `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d`. See [yichen-worldforge-3d/README.md](./yichen-worldforge-3d/README.md) for quickstart and external plugin setup.
+
 ## Project Structure
 
 ```text
@@ -362,6 +375,14 @@ yichen-skills/
 │  ├─ assets/
 │  ├─ references/
 │  └─ scripts/
+├─ yichen-worldforge-3d/
+│  ├─ SKILL.md
+│  ├─ README.md
+│  ├─ agents/
+│  ├─ _core3d/
+│  ├─ modules/
+│  ├─ references/
+│  └─ tests/
 ├─ .agents/plugins/
 │  └─ marketplace.json
 ├─ plugins/yichen-grok-consult/
@@ -401,6 +422,7 @@ yichen-skills/
   - Unified YouTube search can use a separately configured YouTube Data API credential or fall back to public `yt-dlp` listing; it never downloads media
   - Unified Weibo search starts anonymously; its documented access-gate fallback requires OpenCLI and an existing signed-in Chrome session
   - Yichen X Slicer: Node.js 18+, Playwright, local Chrome, `ffmpeg`, and `ffprobe`
+  - Yichen WorldForge 3D: Python 3.9+ standard library for `_core3d` and offline QA; Blender 4.2+ / 5.x for live 3D normalization, physics QA, and cinema/engine exports; optional `ffmpeg` and `gltf-transform` for video/Web3D packaging
 
 ## Installation
 
@@ -426,6 +448,7 @@ Keep directory names unchanged:
 - `yichen-asr`
 - `yichen-wecom-operations`
 - `yichen-x-slicer`
+- `yichen-worldforge-3d`
 
 `yichen-grok-consult` is a Codex plugin rather than a standalone copied skill. Install it through this repository's marketplace:
 
@@ -535,6 +558,13 @@ npx skills add mcncarl/yichen-skills --skill yichen-asr
 5. Start with `$yichen-web-research` for multi-stage work, or call a child directly for search-only, known-link archive, bookmark export, or local ASR
 6. Review the query/data-flow table above and [yichen-web-research/README.md](./yichen-web-research/README.md) before enabling a paid or account-session route
 
+### M) Enable `yichen-worldforge-3d`
+
+1. Install with `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d`
+2. Run the zero-cost doctor: `python3 yichen-worldforge-3d/modules/3d-director/scripts/doctor.py --live`
+3. Start with `$yichen-worldforge-3d`, lock the Gate 0 5-dimension contract, and use free Poly Haven CC0 + Blender Procedural out of the box (or configure optional official API keys / private local plugins under `~/.config/worldforge-3d/`)
+4. Run `python3 -m unittest discover -s yichen-worldforge-3d/tests -p "test_*.py" -v` to verify offline core, live Blender E2E (when Blender is installed), and hygiene gates
+
 ## Support This Project
 
 If these Skills are useful to you, you can voluntarily buy me a coffee through
@@ -574,6 +604,7 @@ The canonical directory is mode `0700` and the file is mode `0600`. The file rem
 - The anonymous Weibo visitor session exists only in adapter memory. When the documented OpenCLI fallback is used, OpenCLI manages the browser session and the adapter does not accept or print Cookie values
 - Firecrawl Scrape sets `storeInCache=false`; Map makes no cache-control claim, and neither setting may be interpreted or advertised as a zero-data-retention guarantee
 - `yichen-wecom-operations` contains no Bot ID, Secret, internal user/resource ID, receipt, source document, or customer data; authorization remains tenant-specific
+- `yichen-worldforge-3d` contains only universal built-in provider adapters and zero personal paths, drive labels, private aggregators, or API keys; optional user-specific provider plugins and storage roots live strictly outside Git in `~/.config/worldforge-3d/`
 
 If you ever exposed real cookies in a public repo, rotate them immediately.
 
