@@ -86,6 +86,55 @@ class GroupImageMediaTests(unittest.TestCase):
             self.assertEqual(Path(preview["previewPath"]).read_bytes(), clear)
             self.assertEqual(preview["assetLevel"], "high-resolution")
 
+    def test_key_candidates_strip_custom_hex_suffix_and_scan_radium_ilink(self):
+        with fixture_directory() as directory:
+            root = Path(directory)
+            db_base = root / "Documents/xwechat_files/custom_user_a1b2/db_storage"
+            db_base.mkdir(parents=True)
+            ilink_kv = root / "Documents/xwechat/radium/ilink/net/kvcomm"
+            ilink_kv.mkdir(parents=True)
+            (ilink_kv / "key_0_prelogin").write_bytes(b"")
+            (ilink_kv / "key_99_active").write_bytes(b"")
+            source_config = root / "config.json"
+            source_config.write_text(json.dumps({"wxid": "custom_user_a1b2"}))
+            expected_key = hashlib.md5(b"99custom_user").hexdigest()[:16].encode()
+            with mock.patch.object(Path, "home", return_value=root):
+                keys = media.image_key_candidates(source_config, db_base)
+            self.assertIn({"aesKey": expected_key, "xorKey": 99}, keys)
+            self.assertEqual(keys[0], {"aesKey": expected_key, "xorKey": 99})
+
+    def test_image_format_recognizes_heic_and_avif(self):
+        self.assertEqual(media._image_format(b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00"), "heic")
+        self.assertEqual(media._image_format(b"\x00\x00\x00\x18ftypavif\x00\x00\x00\x00"), "avif")
+
+    def test_decode_chat_image_disambiguates_layout_and_unknown_format(self):
+        import vault_cli
+
+        with fixture_directory() as directory:
+            root = Path(directory)
+            dat_layout = root / "bad_layout.dat"
+            dat_layout.write_bytes(b"x")
+            dat_unknown = root / "unknown_fmt_h.dat"
+            dat_unknown.write_bytes(b"y")
+            dat_wrong_key = root / "wrong_key_t.dat"
+            dat_wrong_key.write_bytes(b"z")
+
+            class FakeMedia:
+                def decode_image_dat_to_preview(self, path, key, context, cache_dir):
+                    if path == dat_layout:
+                        raise ValueError("invalid image layout")
+                    if path == dat_unknown:
+                        raise ValueError("unknown image format")
+                    raise ValueError("invalid image key")
+
+            keys = [{"aesKey": b"0" * 16, "xorKey": 1}]
+            r_layout = vault_cli.decode_chat_image(FakeMedia(), [dat_layout], keys, {}, root / "c")
+            self.assertEqual(r_layout["decode_error"], "original: invalid image layout")
+            r_unknown = vault_cli.decode_chat_image(FakeMedia(), [dat_unknown], keys, {}, root / "c")
+            self.assertEqual(r_unknown["decode_error"], "high-resolution: unknown image format")
+            r_wrong = vault_cli.decode_chat_image(FakeMedia(), [dat_wrong_key], keys, {}, root / "c")
+            self.assertEqual(r_wrong["decode_error"], "thumbnail: 没有可用的图片密钥")
+
 
 if __name__ == "__main__":
     unittest.main()
