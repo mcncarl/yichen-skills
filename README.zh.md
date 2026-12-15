@@ -45,6 +45,7 @@
 18. 把一条公开 X Post 或 Thread 链接转成经过验收的 3:4 图片切片与成片，完整嵌入原生视频并在有源音轨时保留原声（`yichen-x-slicer`）
 19. 让 ChatGPT Pro 负责调研、架构和只读审查，Codex 独占本地代码修改和测试（`codex-chatgpt`）
 20. 规划、生成、归一化、物理质检并交付跨 Blender 4.2/5.x、Three.js Web3D 与 Godot/Unity/Unreal 的全流程 3D 世界与资产，支持零 Key CC0 开箱即用与本机私有 Provider 插件热插拔（`yichen-worldforge-3d`）
+21. 纯离线只读解密、合并 WAL、解码 `40800` Protobuf 消息并检索、聚合与导出 macOS 新版 QQ（NTQQ）本地聊天数据库，不操控客户端（`yichen-qq-local-vault`）
 
 ## 包含的技能
 
@@ -141,6 +142,16 @@ Mac 微信双开——无需第三方工具，一条命令搞定：
 - 按 MD5 把消息里的图片、文件、语音、视频对应到客户端本机缓存，并列出仍只有预览图或本地没有的媒体
 - raw key、快照和聊天导出都不进入 Git
 - 不操控原始企业微信，也不发送消息
+
+### `yichen-qq-local-vault`
+纯离线只读解析、检索、聚合和导出 macOS 新版 QQ（NTQQ 架构）桌面端本地数据库：
+- 自动剥离 `QQ_NT DB` 1024 字节自定义头，按 SQLCipher 4（自动识别 `HMAC_SHA1` / `HMAC_SHA256` / `HMAC_SHA512`）逐页校验解密，并将已提交 `-wal` 日志帧合并为不可变私密明文快照（目录 `0700`、文件 `0600`）
+- 仅通过 `--key-stdin` 或 `--key-file` 离线校验保存用户已持有的 16 位密钥；不附加 QQ 进程、不重签客户端、不提取或重放登录票据、不发起任何网络请求
+- 零第三方依赖解码 `40800` Protobuf 消息载荷（文本、带原文预览的引用回复、图片、文件、视频、语音、表情、通话、系统提示与合并转发摘要），自动脱敏 CDN 鉴权参数并拦截不安全 XML 实体
+- 支持 `groups`（兼容 TEXT 与 Protobuf BLOB 群名表结构）、`sessions`（群聊 + 私聊）、`contacts`、`history`（含受限于账号 `nt_data` 根目录的本地媒体缓存映射）、`search`、`digest-source` 日报素材包与 `export`（`markdown` / `json` / `jsonl`，`0600` 独占创建防覆盖）
+- 默认隐藏本地账号路径、QQ 号、群号与 UID，仅在显式传 `--show-paths` 或 `--include-identifiers` 时输出
+
+详细上手、数据库格式与商业授权说明见 [yichen-qq-local-vault/README.md](./yichen-qq-local-vault/README.md) 与 [references/database-notes.md](./yichen-qq-local-vault/references/database-notes.md)。
 
 ### `yichen-grok-consult`
 让 GPT 在不切换主模型的情况下调用 Grok：
@@ -325,6 +336,12 @@ yichen-skills/
 │  ├─ agents/
 │  ├─ references/
 │  └─ scripts/
+├─ yichen-qq-local-vault/
+│  ├─ SKILL.md
+│  ├─ README.md
+│  ├─ agents/
+│  ├─ references/
+│  └─ scripts/
 ├─ yichen-web-research/
 │  ├─ SKILL.md
 │  ├─ README.md
@@ -416,6 +433,7 @@ yichen-skills/
   - ChatGPT 官网调研：Chrome 已登录 ChatGPT，且当前 Agent 环境支持 Chrome/Computer Use 能力
   - 公众号批量导出：已知 URL 正文下载只需 Python 3 标准库；历史列表、阅读量和评论需要额外配置 `wechat-article-exporter` / `wxdown-service`
   - 企业微信本地解析：`pycryptodome`；只有明确授权抓取本机 raw key 时才需要 `frida`
+  - QQ（NTQQ）本地解析：发现数据集与查询快照仅需 Python 3.9+ 标准库；离线密钥校验与 SQLCipher 4 + WAL 解密需要 `pycryptodome`
   - Grok Consult：Node.js 18+、官方 Grok Build CLI 和有效的 `grok login`；非搜索咨询工具可选依赖本机 OpenCodex
   - 社交收藏夹导出：小红书/抖音需要 Agent 环境支持 `chrome:control-chrome`；X 路线可选依赖版本标识包含 `graphql-only` 的 Field Theory `ft` CLI
   - Web Research 家族：五个家族目录必须一起安装。Unified Search 适配器使用 Python 标准库及可选 `idna`；其他家族成员仍需上文列出的依赖。可选路线需要另行安装其服务/运行时，例如 AnySearch、Firecrawl、知乎 Open Platform CLI 兼容运行时、OpenCLI、Grok 官方 CLI、`xreach`、`gh`、`yt-dlp`、`bili` 或 `ffmpeg`
@@ -441,6 +459,7 @@ yichen-skills/
 - `yichen-agent-memory`
 - `yichen-wechat-mp-batch-exporter`
 - `yichen-wecom-local-vault`
+- `yichen-qq-local-vault`
 - `yichen-web-research`
 - `yichen-unified-search`
 - `yichen-content-archive`
@@ -524,6 +543,13 @@ codex plugin add yichen-grok-consult@yichen-skills
 2. 安装 `pycryptodome`；只有在明确授权本机捕获 raw key 时才安装 `frida`
 3. 直接要求检查或导出本机企业微信数据；流程不会操控原始客户端
 
+### I2）启用 `yichen-qq-local-vault`
+
+1. 运行 `npx skills add mcncarl/yichen-skills --skill yichen-qq-local-vault` 安装（或将 `yichen-qq-local-vault` 复制到 `~/.agents/skills/`）
+2. 安装 `pycryptodome`（`pip install pycryptodome`）用于离线 SQLCipher 4 + WAL 解密
+3. 通过标准输入离线导入本人 16 位 NTQQ 密钥（`import-key --key-stdin`），再运行 `decrypt --mode full` 或在 `groups` / `sessions` / `history` / `search` / `digest-source` / `export` 上加 `--fresh`
+4. 隐私边界与完整命令见 [yichen-qq-local-vault/README.md](./yichen-qq-local-vault/README.md)
+
 ### J）启用 `yichen-grok-consult`
 
 1. 安装官方 Grok Build CLI，并执行 `grok login`
@@ -603,6 +629,7 @@ python3 ~/.agents/skills/x-article-draft-uploader/scripts/export_x_cookies_from_
 - Firecrawl Scrape 设置 `storeInCache=false`；Map 不作缓存控制声明，两者都不得被解读或宣传为零数据保留承诺
 - `yichen-wecom-operations` 不包含 Bot ID、Secret、内部用户/资源 ID、回执、源文档或客户数据；权限范围由当前企业动态决定
 - `yichen-worldforge-3d` 仅内置通用 Provider 适配器，不含任何个人绝对路径、盘符、私人聚合工具或 API Key；个人私有 Provider 插件与外置存储路径严格保存在 Git 之外的 `~/.config/worldforge-3d/`
+- `yichen-qq-local-vault` 纯离线运行（零子进程调用、零网络请求），不打包任何密钥、数据库或票据提取工具，默认脱敏账号标识，快照与导出文件统一强制 `0600` 私密权限
 
 如果你曾在公开仓库暴露过 Cookie，请立即轮换。
 
@@ -696,7 +723,8 @@ python3 ~/.agents/skills/x-article-draft-uploader/scripts/export_x_cookies_from_
 - 搜索卡片、AI 生成摘要、指标和已打开页面仍属候选证据；相关主张必须在合适的原始来源中核验。
 - X 内部 GraphQL 和平台 DOM 抓取均为非官方兼容路线，可能变化或触发平台限制。
 - `yichen-wechat-local-vault` 仅限个人使用——仅可解密和读取本人的聊天数据，不得用于侵犯他人隐私。
-- `yichen-wecom-local-vault` 仅限 owner 授权的本地数据；绝不上传 key、明文快照或聊天导出。
+- `yichen-wecom-local-vault`
+- `yichen-qq-local-vault` 仅限 owner 授权的本地数据；绝不上传 key、明文快照或聊天导出。
 - `yichen-wecom-operations` 仅限 owner 授权的机器人资源；不得发送消息、操控客户端、绕过企业未开放的授权，也不得提交内部 ID、回执、源文档或客户数据。
 - 请勿把真实账号凭据（如 `cookies.json`、`wechat-keys.json`）上传到公开仓库。
 - 请勿上传真实聊天记录、微信数据库、客户数据、私人笔记、API key、本机路径或其他个人隐私数据。

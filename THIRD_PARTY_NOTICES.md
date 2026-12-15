@@ -180,6 +180,13 @@ This repository references and adapts ideas/workflows from external projects.
 - The third-party-derived KDF retains the upstream MIT notice; surrounding
   project licensing is unchanged.
 
+## 15) Offline SQLCipher 4 & Protobuf Reader (`yichen-qq-local-vault`)
+
+- Dependency type: optional user-installed Python runtime package `pycryptodome` (BSD-2-Clause / Public Domain) for AES-256-CBC decryption.
+- What is included:
+  - `yichen-qq-local-vault` is independently implemented from scratch using Python's standard library (`sqlite3`, `hashlib`, `hmac`, `struct`) and runtime imports from `pycryptodome`.
+  - No third-party source code, precompiled binaries, login-ticket extractors, database keys, or sample user databases are vendored in this repository.
+
 ## Notes
 
 - This repository maintains its own license (`LICENSE`) for original contributions. It is personal-learning and non-commercial only.

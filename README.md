@@ -45,6 +45,7 @@ Join **TradeWinds**, Yichen’s paid community, to unlock commercial authorizati
 18. Turn one public X Post or Thread URL into verified 3:4 image slices and a finished video that embeds complete native video visuals and preserves their original audio when present (`yichen-x-slicer`)
 19. Orchestrate ChatGPT Pro research, architecture, and read-only project review while Codex alone edits and tests (`codex-chatgpt`)
 20. Plan, generate, normalize, physics-verify, and deliver end-to-end 3D worlds and assets across Blender 4.2/5.x, Three.js Web3D, and Godot/Unity/Unreal with zero-key CC0 out-of-the-box support and extensible local provider plugins (`yichen-worldforge-3d`)
+21. Offline read-only decryption, WAL merge, `40800` Protobuf decoding, search, digest bundling, and export for macOS QQ (NTQQ architecture) local databases without controlling the app (`yichen-qq-local-vault`)
 
 ## Included Skills
 
@@ -141,6 +142,16 @@ Read, decrypt, query, and export local WeCom/企业微信 5.x desktop databases 
 - Matches message images, files, voice, and video to the client's local cache by MD5, and lists media that is still only a preview or missing
 - Keeps raw keys, snapshots, and chat exports out of Git
 - Does not control the original WeCom app or send messages
+
+### `yichen-qq-local-vault`
+Offline read-only parsing, search, digest bundling, and export for macOS QQ (NTQQ architecture) local databases:
+- Strips the 1024-byte `QQ_NT DB` custom header, validates and decrypts SQLCipher 4 pages (`HMAC_SHA1` / `HMAC_SHA256` / `HMAC_SHA512`), and merges committed `-wal` frames into private immutable snapshots (`0700` dir / `0600` files)
+- Accepts user-owned 16-character database keys exclusively offline via `--key-stdin` or `--key-file`; never attaches to QQ processes, re-signs the app, replays login tickets, or makes network requests
+- Zero-dependency `40800` Protobuf wire decoder for text, replies (with quoted-message preview), images, files, video, voice, stickers, calls, system notices, and merged forwards, while redacting signed CDN query parameters and unsafe XML entities
+- Supports `groups` (both TEXT and Protobuf BLOB group-name schemas), `sessions` (group + C2C), `contacts`, `history` (with bounded `nt_data` local media cache verification), `search`, `digest-source`, and `export` (`markdown` / `json` / `jsonl`, `0600` exclusive write)
+- Masks local paths, QQ numbers, group numbers, and UIDs by default unless `--show-paths` or `--include-identifiers` is explicitly requested
+
+See [yichen-qq-local-vault/README.md](./yichen-qq-local-vault/README.md) and [references/database-notes.md](./yichen-qq-local-vault/references/database-notes.md) for quickstart, schema notes, and commercial authorization details.
 
 ### `yichen-grok-consult`
 Use Grok from a GPT-led Codex task without switching the main model:
@@ -325,6 +336,12 @@ yichen-skills/
 │  ├─ agents/
 │  ├─ references/
 │  └─ scripts/
+├─ yichen-qq-local-vault/
+│  ├─ SKILL.md
+│  ├─ README.md
+│  ├─ agents/
+│  ├─ references/
+│  └─ scripts/
 ├─ yichen-web-research/
 │  ├─ SKILL.md
 │  ├─ README.md
@@ -416,6 +433,7 @@ yichen-skills/
   - ChatGPT Web research: Chrome signed in to ChatGPT, plus Chrome/Computer Use capability in your agent environment
   - WeChat MP batch export: Python 3 standard library for known URL downloads; `wechat-article-exporter` / `wxdown-service` only for account history, metrics, and comments
   - WeCom local vault: `pycryptodome`; `frida` only for explicitly authorized raw-key capture
+  - QQ (NTQQ) local vault: Python 3.9+ standard library for discovery and snapshot queries; `pycryptodome` for offline key verification and SQLCipher 4 + WAL decryption
   - Grok Consult: Node.js 18+, the official Grok Build CLI, and an active `grok login`; local OpenCodex is optional for non-search consultation tools
   - Social bookmarks exporter: Xiaohongshu/Douyin require an agent environment with `chrome:control-chrome`; the X route optionally requires a Field Theory `ft` CLI build whose version contains `graphql-only`
   - Web research family: install all five family directories together. Unified Search adapters use Python's standard library plus optional `idna`; the other family members retain the dependencies listed above. Optional routes require their separately installed service/runtime, such as AnySearch, Firecrawl, a Zhihu Open Platform CLI-compatible runtime, OpenCLI, the official Grok CLI, `xreach`, `gh`, `yt-dlp`, `bili`, or `ffmpeg`
@@ -441,6 +459,7 @@ Keep directory names unchanged:
 - `yichen-agent-memory`
 - `yichen-wechat-mp-batch-exporter`
 - `yichen-wecom-local-vault`
+- `yichen-qq-local-vault`
 - `yichen-web-research`
 - `yichen-unified-search`
 - `yichen-content-archive`
@@ -524,6 +543,13 @@ codex plugin add yichen-grok-consult@yichen-skills
 2. Install `pycryptodome`; install `frida` only if you need an explicitly authorized local raw-key capture
 3. Ask to inspect or export your local WeCom data; the workflow never controls the original app
 
+### I2) Enable `yichen-qq-local-vault`
+
+1. Install with `npx skills add mcncarl/yichen-skills --skill yichen-qq-local-vault` (or copy `yichen-qq-local-vault` into `~/.agents/skills/`)
+2. Install `pycryptodome` (`pip install pycryptodome`) for offline SQLCipher 4 + WAL decryption
+3. Import your 16-character NTQQ `dbkey` offline via stdin (`import-key --key-stdin`), then run `decrypt --mode full` or pass `--fresh` on `groups` / `sessions` / `history` / `search` / `digest-source` / `export`
+4. See [yichen-qq-local-vault/README.md](./yichen-qq-local-vault/README.md) for privacy boundaries and usage
+
 ### J) Enable `yichen-grok-consult`
 
 1. Install the official Grok Build CLI and run `grok login`
@@ -605,6 +631,7 @@ The canonical directory is mode `0700` and the file is mode `0600`. The file rem
 - Firecrawl Scrape sets `storeInCache=false`; Map makes no cache-control claim, and neither setting may be interpreted or advertised as a zero-data-retention guarantee
 - `yichen-wecom-operations` contains no Bot ID, Secret, internal user/resource ID, receipt, source document, or customer data; authorization remains tenant-specific
 - `yichen-worldforge-3d` contains only universal built-in provider adapters and zero personal paths, drive labels, private aggregators, or API keys; optional user-specific provider plugins and storage roots live strictly outside Git in `~/.config/worldforge-3d/`
+- `yichen-qq-local-vault` operates strictly offline with zero subprocesses or network calls, never bundles keys, databases, or ticket extractors, masks account identifiers by default, and writes snapshots and exports with `0600` permissions
 
 If you ever exposed real cookies in a public repo, rotate them immediately.
 
@@ -698,7 +725,8 @@ See `THIRD_PARTY_NOTICES.md` for details.
 - Search cards, generated summaries, metrics, and opened pages remain candidate evidence until the relevant claim is checked against an appropriate original source.
 - X internal GraphQL and platform-DOM routes are unofficial compatibility methods and may change or trigger platform controls.
 - `yichen-wechat-local-vault` is for personal use only — only decrypt and read your own chat data.
-- `yichen-wecom-local-vault` is for owner-authorized local data only — never upload keys, plaintext snapshots, or chat exports.
+- `yichen-wecom-local-vault`
+- `yichen-qq-local-vault` is for owner-authorized local data only — never upload keys, plaintext snapshots, or chat exports.
 - `yichen-wecom-operations` is for owner-authorized bot resources only — never send messages, automate the client, bypass missing enterprise authorization, or commit IDs, receipts, source documents, and customer data.
 - Never upload real account credentials (for example, `cookies.json`, `wechat-keys.json`) to public repositories.
 - Never upload real chat records, WeChat databases, customer data, private notes, API keys, local paths, or other personal data.

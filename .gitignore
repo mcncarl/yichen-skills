@@ -3,6 +3,8 @@
 **/wechat-keys.json
 **/wechat-*.json
 **/wechat-*-state.json
+**/qq-keys*.json
+**/qq-local-vault*.json
 **/.env
 **/.env.*
 **/*secret*

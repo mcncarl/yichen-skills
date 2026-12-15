@@ -1,0 +1,46 @@
+---
+name: QQ local vault (macOS NTQQ)
+
+'on':
+  push:
+    paths:
+      - 'yichen-qq-local-vault/**'
+      - '.github/workflows/qq-local-vault.yml'
+  pull_request:
+    paths:
+      - 'yichen-qq-local-vault/**'
+      - '.github/workflows/qq-local-vault.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: qq-local-vault-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  macos-contracts:
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+
+      - name: Set up Python 3.12
+        # v7.0.0
+        uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: '3.12'
+
+      - name: Install runtime dependency
+        run: |
+          python -m pip install pycryptodome
+
+      - name: Compile and run offline, boundary, and hygiene suite
+        working-directory: yichen-qq-local-vault
+        run: |
+          python -m py_compile scripts/*.py
+          python -B scripts/test_qq_local_vault.py
+          python scripts/vault_cli.py --help >/dev/null

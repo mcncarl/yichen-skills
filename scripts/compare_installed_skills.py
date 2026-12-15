@@ -14,6 +14,7 @@ from pathlib import Path
 ALIASES = {
     'yichen-agent-memory': 'agent-memory',
     'yichen-mac-wechat-dual-open': 'mac-wechat-dual-open',
+    'yichen-qq-local-vault': 'qq-local-vault',
     'yichen-wechat-local-vault': 'wechat-local-vault',
     'yichen-wecom-local-vault': 'wecom-local-vault',
     'yichen-wecom-operations': 'wecom-operations',

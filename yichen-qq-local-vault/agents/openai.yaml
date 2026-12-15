@@ -1,0 +1,4 @@
+interface:
+  display_name: "QQ（NTQQ）本地数据 Vault"
+  short_description: "离线只读解析 Mac 新版 QQ（NTQQ）本地聊天数据库并导出数据"
+  default_prompt: "Use $yichen-qq-local-vault to inspect, search, summarize, and export my local macOS QQ (NTQQ) chat data offline without controlling the app."
