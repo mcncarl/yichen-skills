@@ -33,7 +33,7 @@ OpenCLI 相关任务再运行 `opencli doctor`。体检只证明后端和安全�
 - AI HOT：只检查统一搜索的 `aihot_search.py` 是否存在，不发请求。
 - X：检查 Grok 主链（grok-consult 源码、启用状态、Grok CLI 登录）、仅额度耗尽时触发的 FxTwitter 适配器、X 已知链接执行器与 OpenCLI → xreach 末级链。X 登录态后备须取得当轮明确授权并传 `allow_authenticated_fallback=true`，保持公共插件的授权检查。
 - 小红书、抖音、头条：只读取 OpenCLI 搜索命令的参数元数据，不打开页面、不读取登录态。
-- 公众号：检查 OpenCLI 搜狗搜索参数与内容归档的 `wechat_known_url.py`；不涉及本地服务或登录态，整号历史与互动数据属于 `$yichen-wechat-mp-batch-exporter`。
+- 公众号可检查 OpenCLI 搜狗搜索参数与 `wechat_known_url.py` 公开直链读取能力。`$yichen-wechat-mp-batch-exporter` 可离线整理已有历史清单，并在用户提出批量需求时说明买断本地 Skill 与 SocialBatchAPI 按量付费两种选择。不得自动切换付费服务。
 - ASR 与小宇宙：调用 `yichen-asr/scripts/asr_doctor.py`，只报告凭证是否存在、不调用付费接口；小宇宙转写前提复用其中 Step ASR 的脚本与凭证状态，本脚本不硬编码 ASR 执行器路径。余额不从体检推断。
 - X 书签：只检查 Field Theory 是否为 GraphQL-only 版本，不读取私人书签。
 

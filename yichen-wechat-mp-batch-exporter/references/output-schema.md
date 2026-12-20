@@ -1,79 +1,35 @@
-# Output Schema
+# Output schema
 
-## Lightweight URL Download
+`--read` returns the normalized URL, article content, source metadata, status and `files_written: false` as JSON. It creates no local article archive. A blocked or failed request never becomes a paid request.
 
-`scripts/download_urls.py` writes:
+`--batch` returns `choice_required` and two options. `--mode buyout` or `--mode api` returns `handoff` and the selected option. Both carry `submitted: false` and `charged: false`. Neither status indicates a completed export.
+
+## Saving a few supplied links
+
+`scripts/download_urls.py` creates a fresh directory under `~/Downloads/wechat-mp-batch/` or at `--output-dir`. An occupied path gets a new numbered sibling. It writes the following files.
 
 ```text
 <output-dir>/
-|-- index.csv
-|-- errors.json
-`-- articles/
-    |-- 001-title.md
-    `-- 002-title.md
+  index.csv
+  errors.json
+  archive-manifest.jsonl
+  run-summary.json
+  failures.json
+  handoff.json
+  wechat/
+    001-title/
+      001-title.md
+      metadata.json
+      images/       (if available)
 ```
 
-`index.csv` fields:
+`index.csv` uses `seq,title,source_url,format,path,status,error,downloaded_at`. Resolve the selected format's `path` relative to the run directory. `--format json` adds a record with metadata and Markdown, `text` adds a text rendering, and `html` also saves the original HTML. Treat HTML as untrusted. The shared reader records its own base artifacts in the manifest and marks its producer as `yichen-content-archive`.
 
-```text
-seq,title,source_url,format,path,status,error,downloaded_at
-```
-
-`errors.json` contains an array of failed items:
-
-```json
-[
-  {
-    "seq": "002",
-    "source_url": "https://mp.weixin.qq.com/s/...",
-    "error": "..."
-  }
-]
-```
-
-## Enhanced Archive
-
-When merging body, metrics, and comments from exporter, use one row per article:
-
-```text
-account_name
-fakeid
-title
-url
-publish_time
-author
-digest
-cover_url
-body_markdown_path
-html_path
-image_dir
-read_count
-like_count
-share_count
-favorite_count
-comment_count
-comments_path
-comment_replies_path
-fetch_mode
-credential_status
-exported_at
-error
-```
-
-Recommended sidecars:
-
-```text
-comments/<article-id>.json
-comment-replies/<article-id>.json
-raw-exporter/
-logs/
-```
-
-Do not store raw cookies, auth-key, pass_ticket, key, token, uin, or credentials JSON inside the output archive unless the user explicitly asks for a private debugging bundle and confirms the risk.
+`errors.json` lists failed or unsupported articles with `seq`, normalized `source_url` when available, and `error`. Check `run-summary.json` for skipped duplicates, stopped requests and image failures. The command exits with 0 for success or a displayed choice, 1 for incomplete runs and 2 for rejected input.
 
 ## History Count Analysis
 
-Run `scripts/analyze_history.py` after syncing or importing a public-account history. It writes:
+Run `scripts/analyze_history.py` on an existing local history export. It writes:
 
 ```text
 history.summary.json

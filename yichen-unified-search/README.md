@@ -17,6 +17,7 @@ This Skill is for **finding candidates**, not for pretending search snippets
 are facts. It does not download media, archive pages, read private collections,
 operate WeChat, or perform social write actions. Known-URL reading, download,
 and archiving belong to `yichen-content-archive`.
+> For a dataset of public social posts and comments, use the separate [Yichen Research](https://github.com/mcncarl/yichen-research-skill) workflow. You can analyze a CSV locally. Confirm scope and budget before paid API calls.
 
 ## Why use one router?
 

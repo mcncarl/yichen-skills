@@ -15,6 +15,7 @@ YouTube 和小宇宙。
 这个 Skill 的核心价值是“**找到可核验的候选线索**”，不是把搜索卡片、摘要或热度排名
 当成事实。它不下载媒体、不归档页面、不读取私人收藏、不操控微信，也不做发布、
 评论、点赞等写操作。已知 URL 的读取、下载和归档属于 `yichen-content-archive`。
+> 需要的是公开帖子、账号或评论的结构化数据时，可独立使用 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)。已有 CSV 可本地分析。调用付费数据前先确认范围和预算。此处不自动切换服务。
 
 ## 为什么需要统一路由
 

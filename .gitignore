@@ -1,4 +1,4 @@
-﻿# Secrets
+# Secrets
 **/cookies.json
 **/wechat-keys.json
 **/wechat-*.json
@@ -31,7 +31,35 @@ wechat-mp-batch-exporter/**/comments/
 wechat-mp-batch-exporter/**/comment-replies/
 wechat-mp-batch-exporter/**/raw-exporter/
 
-# Local caches/history
+# The public Skill now has a yichen- prefix. Keep the legacy paths above.
+/yichen-wechat-mp-batch-exporter/**/history.*.json
+/yichen-wechat-mp-batch-exporter/**/history.*.csv
+/yichen-wechat-mp-batch-exporter/**/*.summary.md
+/yichen-wechat-mp-batch-exporter/**/*.summary.json
+/yichen-wechat-mp-batch-exporter/**/*.dedup.json
+/yichen-wechat-mp-batch-exporter/**/*.dedup.csv
+/yichen-wechat-mp-batch-exporter/**/*.original.json
+/yichen-wechat-mp-batch-exporter/**/*.original.csv
+/yichen-wechat-mp-batch-exporter/**/*history-chunk-*.json
+/yichen-wechat-mp-batch-exporter/**/urls.*.txt
+/yichen-wechat-mp-batch-exporter/**/articles/
+/yichen-wechat-mp-batch-exporter/**/comments/
+/yichen-wechat-mp-batch-exporter/**/comment-replies/
+/yichen-wechat-mp-batch-exporter/**/raw-exporter/
+/yichen-wechat-mp-batch-exporter/**/index.csv
+/yichen-wechat-mp-batch-exporter/**/errors.json
+/yichen-wechat-mp-batch-exporter/**/wechat/
+/yichen-wechat-mp-batch-exporter/**/archive-manifest.jsonl
+/yichen-wechat-mp-batch-exporter/**/run-summary.json
+/yichen-wechat-mp-batch-exporter/**/failures.json
+/yichen-wechat-mp-batch-exporter/**/handoff.json
+
+# Local scratch space, dependencies and caches
+/work/
+.DS_Store
+.venv/
+node_modules/
+.pytest_cache/
 **/.versions/
 **/__pycache__/
 *.pyc

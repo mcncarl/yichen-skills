@@ -2218,7 +2218,11 @@ def article_payload(article: KnownArticle, page: PageExtraction) -> Dict[str, An
 
 
 def run_read(args: argparse.Namespace) -> Dict[str, Any]:
-    article = normalize_article_url(args.url)
+    return read_article(args, normalize_article_url(args.url))
+
+
+def read_article(args: argparse.Namespace, article: KnownArticle) -> Dict[str, Any]:
+    """Read a validated link without dropping the original sanitization counts."""
     outcome = fetch_article(
         article,
         timeout=args.timeout,
@@ -2339,6 +2343,13 @@ def _row(
 
 def run_download(args: argparse.Namespace) -> Dict[str, Any]:
     input_kind, items = collect_inputs(args)
+    return archive_items(args, input_kind, items)
+
+
+def archive_items(args: argparse.Namespace, input_kind: str, items: List[InputItem]) -> Dict[str, Any]:
+    """Archive an already parsed run, sharing throttling and de-duplication across inputs."""
+    if not items or not 1 <= len(items) <= args.limit <= MAX_LIMIT:
+        raise ArchiveError("limit_exceeded", "请检查输入条数与本次处理上限")
     started_at = now_iso()
     run_dir = allocate_run_dir(args.output_dir)
     articles_dir = run_dir / "wechat"

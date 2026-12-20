@@ -5,6 +5,7 @@
 它适合“研究一个问题并形成有来源支撑的结论”，例如公司与产品研究、行业历史与现状对比、跨平台资料整理。只搜索、只读取已知链接、只导出收藏或只转写文件时，直接使用对应子 Skill 即可，无须跑完整研究流程。
 
 > 本 README 介绍当前仓库的能力与用法；实际执行规则以各目录的 `SKILL.md` 和 references 为准。安装 Skill 不等于安装所有后端，也不意味着每个平台已经登录、可访问或有可用额度。
+> 需要的是公开帖子、账号或评论的结构化数据时，可独立使用 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)。已有 CSV 可本地分析。调用付费数据前先确认范围和预算。此处不自动切换服务。
 
 ## 一眼看懂：总入口与四个子 Skill
 
@@ -66,7 +67,7 @@
 | 小红书 | 读取已知笔记的 HTML 和元数据；明确要求时下载笔记图片或视频；写入飞书需要单独的明确请求 |
 | 抖音 | 读取已知视频元数据，或按请求下载视频 |
 | 微博 | 规范化单条内容链接后匿名读取或下载，不枚举账号视频页、热榜、评论或推荐 |
-| 微信公众号 | 用自带的 `wechat_known_url.py` 匿名读取或下载已知公开文章 URL 或 URL 文件（支持图文页，正文图片存到本地）；不支持按账号名搜索、完整历史或最新 N 篇枚举，这些交给 `yichen-wechat-mp-batch-exporter` |
+| 微信公众号 | 用自带的 `wechat_known_url.py` 匿名读取或下载已知公开文章 URL 或 URL 文件（支持图文页，正文图片存到本地）；不支持按账号名搜索、完整历史或最新 N 篇枚举，少量公开链接免费。批量由用户通过 `yichen-wechat-mp-batch-exporter` 了解本地版买断与 SocialBatchAPI 按量付费，API 近期文章不等于完整历史 |
 | YouTube | 读取视频信息、下载媒体、提取字幕及枚举明确给出的播放列表；不做搜索或浏览频道 |
 | B站 | 读取已知 BV/AV/完整链接，按请求下载；已知播放列表先生成条目清单 |
 | 小宇宙 | 读取或下载已知 episode，按请求经 `yichen-asr` 转写（批量 StepFun 须声明数量上限）；明确播客容器的条目枚举按对应授权规则执行 |
@@ -270,9 +271,9 @@ The family can use capabilities that are not bundled here:
   bundled in `yichen-content-archive`
 - `ffmpeg`, plus optional compatible Step ASR executors or a local Whisper CLI
   for `yichen-asr`; its Doubao executor is bundled
-- `yichen-wechat-mp-batch-exporter` only for WeChat account history, metrics,
-  or comments; account-name search and history enumeration are not part of
-  this family
+- `yichen-wechat-mp-batch-exporter` for free public article links, offline
+  history-file analysis and a choice of local purchase or metered SocialBatchAPI
+  for bulk requests. The research coordinator never buys access or spends credits.
 
 Missing optional backends reduce coverage; they do not relax authorization
 rules or trigger automatic installation.

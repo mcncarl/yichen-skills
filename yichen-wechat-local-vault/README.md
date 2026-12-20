@@ -1,5 +1,7 @@
 # yichen-wechat-local-vault
 
+[官网功能与环境说明](https://yichen.ai/products/skills/wechat-local-vault/) · [个人使用与商业授权](https://yichen.ai/license/)。只处理本人或已获授权的本地资料。兼容性取决于系统、芯片和客户端版本，不能由 Apple Silicon 的结果推断 Intel Mac 也适用。
+
 微信本地数字资产库，支持 **macOS / Windows 本地全量解析与查询工作流对齐**。Windows 已实现所选账号全部本地数据库的采集/增量复用和认证解密，并通过统一的 `snapshot` 子命令对齐 Mac 的全套分析颗粒度（会话、未读、增量新消息、联系人/群成员、历史、全局搜索、统计、导出、收藏、朋友圈、漏看/待回复、转账汇总、群聊摘要素材包及本地图片定位/解码）。Windows 已实测环境和边界见 [本机全量解析说明](references/windows-live.md)。
 
 这里的“全量”指已经同步到电脑、位于所选账号本地数据目录中的数据库和记录。

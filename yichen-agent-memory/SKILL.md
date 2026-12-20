@@ -1,15 +1,15 @@
 ---
 name: yichen-agent-memory
-description: "安装、升级、检索或维护 Agent Memory Vault 共享记忆系统；用于明确的记忆系统任务。普通业务的历史回忆按 Vault 入口读取，不启动安装或维护流程。"
+description: "安装、升级、检索或维护 Mote 共享记忆系统；用于明确的记忆系统任务。普通业务的历史回忆按 Vault 入口读取，不启动安装或维护流程。"
 ---
 
-# Agent Memory Vault
+# Mote
 
 ## Overview
 
-Use this skill to help a user install or operate the public Agent Memory Vault system. The vault can be shared by Claude Code and Codex: Markdown remains the single fact source, while each host keeps a thin rule and hook adapter. Treat the GitHub repository as the product source, and treat this skill as the Agent-facing runbook for setup, maintenance, and troubleshooting.
+Use this skill to help a user install or operate the public Mote system. The vault can be shared by Claude Code and Codex: Markdown remains the single fact source, while each host keeps a thin rule and hook adapter. Treat the GitHub repository as the product source, and treat this skill as the Agent-facing runbook for setup, maintenance, and troubleshooting.
 
-Repository: `https://github.com/mcncarl/agent-memory-vault`
+Repository: `https://github.com/mcncarl/Mote`
 
 ## Safety Rules
 

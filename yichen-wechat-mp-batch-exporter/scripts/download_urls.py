@@ -1,175 +1,208 @@
 #!/usr/bin/env python3
-"""Batch-download known WeChat article URLs through the public exporter API."""
-
+"""Save supplied public WeChat links for free or explain two opt-in batch routes."""
 from __future__ import annotations
 
 import argparse
 import csv
-import datetime as dt
-import hashlib
+import importlib.util
 import json
 import re
 import sys
-import time
-import urllib.parse
-import urllib.request
 from pathlib import Path
-from typing import Iterable
 
 
-URL_RE = re.compile(r"https?://mp\.weixin\.qq\.com/[^\s\"'<>]+", re.I)
+def load_reader():
+    # Resolve only the sibling packaged with this Skill, including under python -I.
+    path = Path(__file__).resolve().with_name("_public_articles.py")
+    spec = importlib.util.spec_from_file_location("yichen_mp_public_reader", path)
+    if spec is None or spec.loader is None:
+        raise ImportError("Missing public article reader")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    previous = sys.dont_write_bytecode
+    try:
+        sys.dont_write_bytecode = True
+        spec.loader.exec_module(module)
+    finally:
+        sys.dont_write_bytecode = previous
+    return module
 
 
-def now_iso() -> str:
-    return dt.datetime.now(dt.timezone.utc).isoformat()
+reader = load_reader()
+OPTIONS = {
+    "buyout": {
+        "id": "buyout",
+        "label": "买断本地 Skill",
+        "description": "已有授权可用本地版。新用户可咨询买断，确认设备、历史范围和更新权益。",
+        "url": "https://yichen.ai/products/skills/wechat-archive/",
+    },
+    "api": {
+        "id": "api",
+        "label": "SocialBatchAPI 按量付费",
+        "description": "适合脚本或工作流接入。先核对支持的字段、近期文章范围和预估用量。",
+        "url": "https://socialbatchapi.com/zh/wechat-mp-api",
+        "quote_url": "https://socialbatchapi.com/zh/docs/quote",
+    },
+}
+URLS = re.compile(r"""https?://[^\s<>"'，。；、）】]+""", re.IGNORECASE)
 
 
-def make_run_id() -> str:
-    stamp = dt.datetime.now().strftime("%Y%m%d-%H%M%S")
-    suffix = hashlib.sha256(f"{stamp}-{time.time()}".encode()).hexdigest()[:8]
-    return f"{stamp}-{suffix}"
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        # Never echo input URLs or obsolete arguments that may contain credentials.
+        raise reader.ArchiveError("invalid_arguments", "参数有误，请运行 --help")
 
 
-def safe_name(value: str, fallback: str) -> str:
-    value = re.sub(r"[\\/:*?\"<>|]+", "_", value or "").strip()
-    value = re.sub(r"\s+", " ", value)
-    return value[:100] or fallback
+def arguments(argv):
+    parser = Parser(description=__doc__, allow_abbrev=False)
+    parser.add_argument("urls", nargs="*", help="Public mp.weixin.qq.com article links")
+    parser.add_argument("--read", action="store_true", help="Print one public article as JSON without writing files")
+    parser.add_argument("--file", action="append", default=[], help="Small UTF-8 URL list or JSON")
+    parser.add_argument("--batch", action="store_true", help="Show both batch options without submitting data")
+    parser.add_argument("--mode", choices=["free", *OPTIONS], help="Only free mode downloads articles")
+    parser.add_argument("--output-dir", help="New directory, defaults under ~/Downloads/wechat-mp-batch/")
+    parser.add_argument("--format", choices=["markdown", "text", "json", "html"], default="markdown")
+    parser.add_argument("--timeout", type=int, default=reader.DEFAULT_TIMEOUT)
+    parser.add_argument("--sleep", type=float, dest="interval", default=reader.DEFAULT_INTERVAL)
+    parser.add_argument("--limit", type=int, default=reader.DEFAULT_LIMIT, help="Per-run safety limit, not a price tier")
+    args = parser.parse_args(argv)
+    if args.read and (args.batch or args.mode in OPTIONS or args.file or args.output_dir or args.format != "markdown"):
+        parser.error("conflicting read request")
+    if args.batch and args.mode == "free":
+        parser.error("conflicting routes")
+    return args
 
 
-def extract_urls_from_text(text: str) -> list[str]:
-    return [m.group(0).rstrip(")，。；,;") for m in URL_RE.finditer(text)]
-
-
-def read_urls(files: Iterable[str], inline: Iterable[str]) -> list[str]:
-    urls: list[str] = []
-    for item in inline:
-        urls.extend(extract_urls_from_text(item))
-    for file_value in files:
-        path = Path(file_value).expanduser()
-        text = path.read_text(encoding="utf-8")
+def read_list(name):
+    path = Path(name).expanduser()
+    try:
+        if not path.is_file() or path.stat().st_size > reader.MAX_URL_FILE_BYTES:
+            raise reader.ArchiveError("url_file_unreadable", "请提供不超过 1 MiB 的普通文件")
+        text = path.read_bytes().decode("utf-8-sig")
         if path.suffix.lower() == ".json":
-            try:
-                data = json.loads(text)
-                if isinstance(data, list):
-                    text = "\n".join(str(x) for x in data)
-                elif isinstance(data, dict):
-                    text = json.dumps(data, ensure_ascii=False)
-            except json.JSONDecodeError:
-                pass
-        urls.extend(extract_urls_from_text(text))
-    seen: set[str] = set()
-    deduped: list[str] = []
-    for url in urls:
-        if url not in seen:
-            seen.add(url)
-            deduped.append(url)
-    return deduped
+            text = json.dumps(json.loads(text), ensure_ascii=False)
+        return text
+    except (OSError, UnicodeError, ValueError, RecursionError) as exc:
+        raise reader.ArchiveError("url_file_unreadable", "请检查输入文件的 UTF-8 编码、格式或路径") from exc
 
 
-def title_from_body(body: str, seq: int) -> str:
-    for line in body.splitlines()[:30]:
-        line = line.strip()
-        if line.startswith("# "):
-            return line[2:].strip()
-    match = re.search(r'"title"\s*:\s*"([^"]+)"', body)
-    if match:
-        return match.group(1)
-    return f"article-{seq:03d}"
+def collect(args):
+    if not 1 <= args.limit <= reader.MAX_LIMIT:
+        raise reader.ArchiveError("limit_out_of_range", f"--limit 必须在 1 到 {reader.MAX_LIMIT} 之间")
+    if not reader.MIN_TIMEOUT <= args.timeout <= reader.MAX_TIMEOUT:
+        raise reader.ArchiveError("invalid_arguments", f"--timeout 范围为 {reader.MIN_TIMEOUT} 到 {reader.MAX_TIMEOUT} 秒")
+    if not reader.MIN_INTERVAL <= args.interval <= reader.MAX_INTERVAL:
+        raise reader.ArchiveError("invalid_arguments", f"--sleep 范围为 {reader.MIN_INTERVAL:g} 到 {reader.MAX_INTERVAL:g} 秒")
+    items = []
+
+    def ingest(text):
+        for line in text.splitlines():
+            if not line.strip() or line.lstrip().startswith("#"):
+                continue
+            for match in URLS.finditer(line):
+                if len(items) >= args.limit:
+                    raise reader.ArchiveError("limit_exceeded", "超出本次处理上限，请缩小清单或调整 --limit")
+                ref = f"input:{len(items) + 1}"
+                try:
+                    url = match.group().rstrip("),.;]}")
+                    items.append(reader.InputItem(ref, reader.normalize_article_url(url), None))
+                except reader.ArchiveError as exc:
+                    items.append(reader.InputItem(ref, None, exc))
+
+    for text in args.urls:
+        ingest(text)
+    for name in args.file:
+        ingest(read_list(name))
+    if not any(item.article for item in items):
+        raise reader.ArchiveError("no_public_articles", "请提供可识别的公开公众号文章直链")
+    return items
 
 
-def fetch_article(api_base: str, url: str, fmt: str, timeout: int) -> str:
-    query = urllib.parse.urlencode({"url": url, "format": fmt})
-    endpoint = api_base.rstrip("/") + "/api/public/v1/download?" + query
-    req = urllib.request.Request(endpoint, headers={"User-Agent": "wechat-mp-batch-exporter/1.0"})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        charset = resp.headers.get_content_charset() or "utf-8"
-        return resp.read().decode(charset, errors="replace")
+def selected_artifact(row, fmt):
+    files = [Path(p) for p in row["artifact_paths"]]
+    markdown = next(p for p in files if p.suffix == ".md")
+    if fmt == "markdown":
+        return markdown
+    if fmt == "html":
+        return next(p for p in files if p.suffix == ".html")
+    result = markdown.with_suffix("." + ("txt" if fmt == "text" else "json"))
+    body = markdown.read_text(encoding="utf-8")
+    if fmt == "text":
+        text = re.sub(r"!?\[([^\]\n]*)\]\([^)\n]+\)", r"\1", body)
+        text = re.sub(r"(?m)^#{1,6} +", "", text)
+        reader.write_text_exclusive(result, text)
+    else:
+        meta = json.loads(markdown.with_name("metadata.json").read_text(encoding="utf-8"))
+        reader.write_json_exclusive(result, {**meta, "markdown": body})
+    return result
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Download known mp.weixin.qq.com article URLs")
-    parser.add_argument("urls", nargs="*", help="Article URLs or text containing URLs")
-    parser.add_argument("--file", action="append", default=[], help="File containing URLs; may be repeated")
-    parser.add_argument("--output-dir", default="", help="Output directory; defaults to ~/Downloads/wechat-mp-batch/<run-id>")
-    parser.add_argument("--format", choices=["markdown", "json", "text", "html"], default="markdown")
-    parser.add_argument("--api-base", default="https://down.mptext.top")
-    parser.add_argument("--timeout", type=int, default=45)
-    parser.add_argument("--sleep", type=float, default=0.8, help="Delay between requests")
-    args = parser.parse_args()
+def write_index(result, fmt):
+    root = Path(result["output_dir"])
+    index = root / "index.csv"
+    errors = []
+    columns = ["seq", "title", "source_url", "format", "path", "status", "error", "downloaded_at"]
+    with Path(result["manifest_path"]).open(encoding="utf-8") as manifest, \
+            index.open("x", encoding="utf-8", newline="") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(columns)
+        for number, line in enumerate(manifest, 1):
+            row = json.loads(line)
+            seq = f"{number:03d}"
+            status = row["status"]
+            url = row.get("canonical_url") or ""
+            title = row.get("title") or ""
+            if title.lstrip().startswith(("=", "+", "-", "@")):
+                title = "'" + title
+            path = ""
+            if status == "success":
+                path = str(selected_artifact(row, fmt).relative_to(root))
+            elif status in {"failed", "unsupported"}:
+                errors.append({"seq": seq, "source_url": url, "error": row["reason"]})
+            writer.writerow([seq, title, url, fmt, path, status, row["reason"] or "", row["fetched_at"]])
+    reader.write_json_exclusive(root / "errors.json", errors)
+    result.update(
+        run_id=root.name, index_csv=str(index), errors_json=str(root / "errors.json"),
+        success_count=result["counts"]["success"], failure_count=len(errors),
+        failed_urls=[e["source_url"] for e in errors if e["source_url"]],
+    )
 
-    urls = read_urls(args.file, args.urls)
-    if not urls:
-        print(json.dumps({"ok": False, "error": "no mp.weixin.qq.com URLs found"}, ensure_ascii=False, indent=2))
-        return 2
 
-    run_id = make_run_id()
-    out_dir = Path(args.output_dir).expanduser() if args.output_dir else Path.home() / "Downloads" / "wechat-mp-batch" / run_id
-    article_dir = out_dir / "articles"
-    article_dir.mkdir(parents=True, exist_ok=True)
+def execute(args):
+    if args.mode in OPTIONS:
+        return {"ok": True, "status": "handoff", "option": OPTIONS[args.mode], "submitted": False}
+    if args.batch:
+        return {"ok": True, "status": "choice_required", "options": list(OPTIONS.values()), "submitted": False}
 
-    rows: list[dict[str, str]] = []
-    errors: list[dict[str, str]] = []
-    suffix = {"markdown": ".md", "json": ".json", "text": ".txt", "html": ".html"}[args.format]
+    items = collect(args)
+    args.save_html = args.format == "html"
+    args.relay_fallback = False
+    if args.read:
+        if len(items) != 1:
+            raise reader.ArchiveError("invalid_arguments", "--read 仅接收一篇文章")
+        return {**reader.read_article(args, items[0].article), "mode": "free"}
+    if not args.output_dir:
+        args.output_dir = str(Path.home() / "Downloads" / "wechat-mp-batch" / reader.now_iso().replace(":", "-"))
+    result = reader.archive_items(args, "url_file" if args.file else "known_urls", items)
+    result["mode"] = "free"
+    write_index(result, args.format)
+    return result
 
-    for index, url in enumerate(urls, 1):
-        seq = f"{index:03d}"
-        try:
-            body = fetch_article(args.api_base, url, args.format, args.timeout)
-            title = title_from_body(body, index)
-            rel_path = Path("articles") / f"{seq}-{safe_name(title, f'article-{seq}')}{suffix}"
-            target = out_dir / rel_path
-            target.write_text(body, encoding="utf-8")
-            rows.append(
-                {
-                    "seq": seq,
-                    "title": title,
-                    "source_url": url,
-                    "format": args.format,
-                    "path": str(rel_path),
-                    "status": "success",
-                    "error": "",
-                    "downloaded_at": now_iso(),
-                }
-            )
-        except Exception as exc:
-            error = str(exc)
-            rows.append(
-                {
-                    "seq": seq,
-                    "title": "",
-                    "source_url": url,
-                    "format": args.format,
-                    "path": "",
-                    "status": "failed",
-                    "error": error,
-                    "downloaded_at": now_iso(),
-                }
-            )
-            errors.append({"seq": seq, "source_url": url, "error": error})
-        if args.sleep > 0 and index < len(urls):
-            time.sleep(args.sleep)
 
-    index_path = out_dir / "index.csv"
-    with index_path.open("w", encoding="utf-8", newline="") as fh:
-        fieldnames = ["seq", "title", "source_url", "format", "path", "status", "error", "downloaded_at"]
-        writer = csv.DictWriter(fh, fieldnames=fieldnames)
-        writer.writeheader()
-        writer.writerows(rows)
-    errors_path = out_dir / "errors.json"
-    errors_path.write_text(json.dumps(errors, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-
-    payload = {
-        "ok": not errors,
-        "run_id": run_id,
-        "output_dir": str(out_dir),
-        "index_csv": str(index_path),
-        "errors_json": str(errors_path),
-        "success_count": sum(1 for row in rows if row["status"] == "success"),
-        "failure_count": len(errors),
-        "failed_urls": [item["source_url"] for item in errors],
-    }
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
-    return 0 if not errors else 1
+def main(argv=None) -> int:
+    try:
+        result = execute(arguments(argv))
+        code = 0 if result["ok"] else 1
+    except reader.ArchiveError as exc:
+        result = {"ok": False, "status": "rejected", "reason": exc.reason,
+                  "error": reader.sanitized_message(str(exc))}
+        code = 2
+    except (OSError, ValueError, StopIteration) as exc:
+        result = {"ok": False, "status": "failed", "reason": type(exc).__name__,
+                  "error": "本地文件处理失败，请检查输入和输出目录"}
+        code = 1
+    reader.emit({**result, "charged": False})
+    return code
 
 
 if __name__ == "__main__":

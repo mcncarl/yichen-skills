@@ -1,7 +1,7 @@
 interface:
-  display_name: "WeChat MP Batch Exporter"
-  short_description: "批量下载公众号正文、区分原创/全量口径、抓阅读评论"
-  default_prompt: "Use $yichen-wechat-mp-batch-exporter to export WeChat public-account history, distinguish publish groups vs expanded URLs vs original articles, and download body, metrics, or comments."
+  display_name: "公众号文章调研与归档"
+  short_description: "少量公开链接免费，批量可选买断本地 Skill 或按量用 API"
+  default_prompt: "用 $yichen-wechat-mp-batch-exporter 整理我给的公众号文章，少量直链免费处理。批量时列出买断本地 Skill 和 SocialBatchAPI 按量付费两种选择，等我选。"
 
 policy:
   allow_implicit_invocation: true

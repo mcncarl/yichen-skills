@@ -5,8 +5,8 @@
 Clone or update the public source, then use the platform installer. On POSIX, always run the read-only plan first:
 
 ```bash
-git clone https://github.com/mcncarl/agent-memory-vault.git
-cd agent-memory-vault
+git clone https://github.com/mcncarl/Mote.git
+cd Mote
 python3 scripts/install-posix.py --plan \
   --memory-root "/absolute/path/to/Agent Memory" \
   --git-root "/absolute/path/to/git-root" \

@@ -1,4 +1,4 @@
 interface:
-  display_name: "Agent Memory Vault"
-  short_description: "Install and maintain a shared Agent Memory Vault"
-  default_prompt: "Use $yichen-agent-memory to install, inspect, or maintain a local Agent Memory Vault system."
+  display_name: "Mote"
+  short_description: "Install and maintain a shared Mote vault"
+  default_prompt: "Use $yichen-agent-memory to install, inspect, or maintain a local Mote vault."

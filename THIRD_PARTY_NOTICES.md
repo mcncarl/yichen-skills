@@ -43,24 +43,14 @@ This repository references and adapts ideas/workflows from external projects.
 
 - Upstream: https://github.com/wechat-article/wechat-article-exporter
 - License: MIT
-- Usage in this repo (`yichen-wechat-mp-batch-exporter`):
-  - Referenced workflow for WeChat Official Account search, history sync, multi-format export, and enhanced metric/comment export.
-  - The skill points users to their own local or hosted `wechat-article-exporter` instance instead of vendoring upstream code.
-- What was copied:
-  - No upstream source code is vendored in this repository.
-  - The public skill only includes local wrapper scripts, runbooks, output schemas, safety gates, and attribution links.
+- Earlier versions of `yichen-wechat-mp-batch-exporter` referenced the hosted exporter for history sync and downloads. Its [hosted service closed](https://github.com/wechat-article/wechat-article-exporter#readme). The current public entry uses the repository's direct article reader with relay fallback disabled. No upstream source is bundled.
 
 ## 5) wechat-article/wxdown-service
 
 - Upstream: https://github.com/wechat-article/wxdown-service
 - Documentation: https://docs.mptext.top/advanced/wxdown-service
 - License: MIT, according to the upstream documentation footer.
-- Usage in this repo (`yichen-wechat-mp-batch-exporter`):
-  - Referenced the credential-capture workflow needed for read counts, likes, shares, comments, and replies.
-  - The skill requires explicit user confirmation before any certificate, proxy, credential, or WeChat desktop step.
-- What was copied:
-  - No upstream source code is vendored in this repository.
-  - `start_wxdown_service.py` only starts a user-provided local checkout path and does not modify system proxy settings.
+- Earlier versions referenced this service for interaction metrics. The compatibility entry `start_wxdown_service.py` only reports retirement. No upstream source is bundled.
 
 ## 6) sudoHG/codex-grok-search
 
@@ -183,7 +173,7 @@ This repository references and adapts ideas/workflows from external projects.
 - The upstream projects listed above retain their original licenses and copyrights.
 - Upstream licenses and notices should be preserved when redistributing derived works.
 - `yichen-wechat-local-vault` adapts Mac technical approaches from `wx-favorites-report` and includes selected MIT-licensed Windows source adaptations from `TANGandXUE/wcdb-key-tool` and `freanocank/wechat-decrypt`. Pinned commits, reviewed source hashes, retained license texts, and the exact adaptation scope are recorded in [Windows acquisition provenance](./yichen-wechat-local-vault/references/windows-live/PROVENANCE.md). Existing snapshot provenance remains in [Windows snapshot provenance](./yichen-wechat-local-vault/references/windows-snapshot/PROVENANCE.md).
-- `yichen-wechat-mp-batch-exporter` references workflows from `wechat-article-exporter` and `wxdown-service`, but does not include their source code, credentials, cached browser data, or downloaded article archives.
+- `yichen-wechat-mp-batch-exporter` historically referenced `wechat-article-exporter` and `wxdown-service` and does not include their source code, credentials, cached browser data, or downloaded article archives.
 - `yichen-x-article-draft-uploader` references workflow and Markdown parsing ideas from `wshuyi/x-article-publisher-skill`; it stores no real credentials in source control and writes exported X cookies only to a private local file with restricted permissions.
 - The broader skill packaging conventions reference public Claude skill community practices, including JimLiu/baoyu-skills.
 - `yichen-grok-consult` references the public isolation pattern from `sudoHG/codex-grok-search`, but includes an independently implemented MCP server and deterministic verification layer.
