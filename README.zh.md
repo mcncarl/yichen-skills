@@ -8,7 +8,7 @@
 
 ## 按任务选择
 
-**想把多个平台的公开帖子和评论整理成表格或报告？** 用独立的 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)，覆盖 16 个平台。已有 CSV 可先在本地分析。需要新数据时，先核对 [SocialBatchAPI 支持的动作](https://socialbatchapi.com/zh/docs/skill)和[计费方式](https://socialbatchapi.com/zh/pricing)，确认范围与预算上限后再发起付费请求。不要上传私人聊天记录。
+**想把多个平台的公开帖子和评论整理成表格或报告？** 用独立的 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)，覆盖 16 个平台。已有 CSV 可先在本地分析。需要新数据时，先核对 [SocialBatchAPI 支持的动作](https://socialbatchapi.com/zh/docs/skill)和[计费方式](https://socialbatchapi.com/s/skills-readme)，确认范围与预算上限后再发起付费请求。不要上传私人聊天记录。
 
 想核对不同来源的说法、形成有出处的结论，用下面的 `yichen-web-research`。两者可以独立使用。
 

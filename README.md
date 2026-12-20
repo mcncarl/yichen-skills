@@ -8,7 +8,7 @@ English · [中文](./README.zh.md)　|　[Website guides](https://yichen.ai/en/
 
 ## Choose a skill
 
-**Need a CSV or report from public social posts and comments?** Start with [Yichen Research](https://github.com/mcncarl/yichen-research-skill), a separate MIT project for 16 platforms. Analyze a CSV locally first. For new public data, check [supported actions](https://socialbatchapi.com/docs/skill) and [pricing](https://socialbatchapi.com/pricing), then confirm the scope and spending limit before any paid request. Never upload private chat data.
+**Need a CSV or report from public social posts and comments?** Start with [Yichen Research](https://github.com/mcncarl/yichen-research-skill), a separate MIT project for 16 platforms. Analyze a CSV locally first. For new public data, check [supported actions](https://socialbatchapi.com/docs/skill) and [pricing](https://socialbatchapi.com/s/skills-readme-en), then confirm the scope and spending limit before any paid request. Never upload private chat data.
 
 For an open-ended question with conflicting sources, choose `yichen-web-research` below. Neither workflow requires the other.
 
