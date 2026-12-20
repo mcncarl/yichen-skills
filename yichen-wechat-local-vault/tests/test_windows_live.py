@@ -665,9 +665,13 @@ class WindowsLiveTests(unittest.TestCase):
         patched = db_bytes[:4096].replace(orig_tok.encode("ascii"), mm_tok.encode("ascii"), 1) + db_bytes[4096:]
         fts_db.write_bytes(patched)
 
-        # Whole-DB PRAGMA integrity_check fails with SQL logic error due to unregistered MMFtsTokenizer.
+        # Whole-DB PRAGMA integrity_check fails due to unregistered MMFtsTokenizer
+        # ('SQL logic error' on SQLite 3.49+, 'no such tokenizer: MMFtsTokenizer' on SQLite 3.41-3.46).
         with live.connect_read_only(fts_db) as ro:
-            with self.assertRaisesRegex(sqlite3.OperationalError, "SQL logic error"):
+            with self.assertRaisesRegex(
+                sqlite3.OperationalError,
+                r"(?i)^(?:SQL logic error|no such tokenizer: mmftstokenizer)$",
+            ):
                 ro.execute("PRAGMA integrity_check").fetchall()
 
         state, reason = live._verify_fts_physical_btrees(fts_db)
@@ -682,6 +686,93 @@ class WindowsLiveTests(unittest.TestCase):
         fts_db.write_bytes(raw)
         with self.assertRaises((ValueError, sqlite3.DatabaseError)):
             live._verify_fts_physical_btrees(fts_db)
+
+    def test_full_scope_captures_real_mmftstokenizer_fts_and_fails_closed_on_other_errors(self):
+        self.assertTrue(live._is_mmfts_integrity_error(sqlite3.OperationalError("SQL logic error")))
+        self.assertTrue(live._is_mmfts_integrity_error(sqlite3.OperationalError("no such tokenizer: MMFtsTokenizer")))
+        self.assertTrue(live._is_mmfts_integrity_error(sqlite3.OperationalError("no such tokenizer: mmftstokenizer")))
+        self.assertFalse(live._is_mmfts_integrity_error(sqlite3.OperationalError("no such tokenizer: other_tok")))
+        self.assertFalse(live._is_mmfts_integrity_error(sqlite3.OperationalError("database disk image is malformed")))
+
+        source, _ = self.capture_fixture(scope="all")
+        fts_plain = self.root / "real_message_fts.db"
+        reserve_database(fts_plain)
+        orig_tok = "unicode61 remove_diacritics 2"
+        mm_tok = "MMFtsTokenizer disable_pinyin"
+        with sqlite3.connect(fts_plain) as con:
+            con.execute(f"CREATE VIRTUAL TABLE msg_fts_v1 USING fts5(tokenize = '{orig_tok}', content)")
+            for idx in range(40):
+                con.execute("INSERT INTO msg_fts_v1(content) VALUES (?)", (f"fts-row-{idx}-" + ("X" * 150),))
+        raw = fts_plain.read_bytes()
+        self.assertEqual(raw[20], 80)
+        self.assertIn(orig_tok.encode("ascii"), raw[:4096])
+        patched = raw[:4096].replace(orig_tok.encode("ascii"), mm_tok.encode("ascii"), 1) + raw[4096:]
+        (source / "message/message_fts.db").write_bytes(encrypt_database(patched))
+
+        # End-to-end capture without mocking connect_read_only verifies all 5 FTS5 shadow B-trees.
+        receipt = self.run_capture_fixture(source, self.root / "vault-real-fts", scope="all")
+        self.assertEqual(receipt["status"], "complete_with_index_gaps")
+        self.assertEqual(receipt["validation"], "passed_core_with_index_gaps")
+        self.assertEqual(
+            receipt["integrity_gaps"],
+            [
+                {
+                    "database": "message/message_fts.db",
+                    "reason": "MMFtsTokenizer virtual-table tokenizer unavailable; all 5 physical B-tree tables passed integrity_check",
+                }
+            ],
+        )
+        self.assertTrue(reader.validate_snapshot(Path(receipt["snapshot"]))["valid"])
+
+        # Deterministically exercise SQLite 3.41-3.46 'no such tokenizer: MMFtsTokenizer' on all runners,
+        # while ensuring non-optional core DBs and other tokenizer errors still fail closed.
+        original_connect = live.connect_read_only
+        fts_connect_calls = 0
+
+        def fts_tokenizer_error(path):
+            nonlocal fts_connect_calls
+            if Path(path).name == "message_fts.db":
+                fts_connect_calls += 1
+                if fts_connect_calls == 1:
+                    raise sqlite3.OperationalError("no such tokenizer: MMFtsTokenizer")
+            return original_connect(path)
+
+        with mock.patch.object(live, "connect_read_only", side_effect=fts_tokenizer_error):
+            tok_receipt = self.run_capture_fixture(source, self.root / "vault-tok-err", scope="all")
+        self.assertEqual(tok_receipt["status"], "complete_with_index_gaps")
+        self.assertIn("5 physical B-tree tables passed", tok_receipt["integrity_gaps"][0]["reason"])
+
+        def core_tokenizer_error(path):
+            if Path(path).name == "contact.db":
+                raise sqlite3.OperationalError("no such tokenizer: MMFtsTokenizer")
+            return original_connect(path)
+
+        vault_core = self.root / "vault-core-err"
+        with mock.patch.object(live, "connect_read_only", side_effect=core_tokenizer_error):
+            with self.assertRaises(sqlite3.OperationalError):
+                self.run_capture_fixture(source, vault_core, scope="all")
+        self.assertFalse((vault_core / "latest.json").exists())
+
+        def unexpected_fts_error(path):
+            if Path(path).name == "message_fts.db":
+                raise sqlite3.OperationalError("no such tokenizer: unexpected_tok")
+            return original_connect(path)
+
+        vault_unexpected = self.root / "vault-unexpected-err"
+        with mock.patch.object(live, "connect_read_only", side_effect=unexpected_fts_error):
+            with self.assertRaises(sqlite3.OperationalError):
+                self.run_capture_fixture(source, vault_unexpected, scope="all")
+        self.assertFalse((vault_unexpected / "latest.json").exists())
+
+        # Authenticated FTS DB with corrupted physical shadow B-tree page must abort capture.
+        corrupted_btree = bytearray(patched)
+        self.assertGreaterEqual(len(corrupted_btree), 3 * 4096)
+        corrupted_btree[2 * 4096 : 2 * 4096 + 128] = b"\xff" * 128
+        (source / "message/message_fts.db").write_bytes(encrypt_database(bytes(corrupted_btree)))
+        vault_corrupt_btree = self.root / "vault-corrupt-btree"
+        with self.assertRaises((ValueError, sqlite3.DatabaseError)):
+            self.run_capture_fixture(source, vault_corrupt_btree, scope="all")
+        self.assertFalse((vault_corrupt_btree / "latest.json").exists())
 
     @unittest.skipUnless(sys.platform == "win32", "Windows native Medium-Integrity non-admin token check")
     def test_medium_integrity_non_admin_token_acl_and_memory_read(self):

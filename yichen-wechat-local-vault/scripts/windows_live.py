@@ -214,12 +214,22 @@ def _load_reusable_previous(vault: Path, expected_source_id: str) -> dict[str, d
         return {}
 
 
+def _is_mmfts_integrity_error(exc: sqlite3.OperationalError) -> bool:
+    """Return True only for whole-DB integrity_check errors from unregistered MMFtsTokenizer.
+
+    SQLite 3.49+ reports generic 'SQL logic error', whereas SQLite 3.41-3.46 (bundled in
+    CPython 3.12.2-3.12.7 and Ubuntu 24.04) surfaces 'no such tokenizer: MMFtsTokenizer'.
+    """
+    message = str(exc).strip()
+    return message == "SQL logic error" or message.lower() == "no such tokenizer: mmftstokenizer"
+
+
 def _verify_fts_physical_btrees(destination: Path) -> tuple[str, str]:
     """Verify every non-virtual physical B-tree when custom MMFtsTokenizer blocks whole-DB integrity_check."""
     try:
         con_ctx = connect_read_only(destination)
     except sqlite3.OperationalError as exc:
-        if str(exc) == "SQL logic error":
+        if _is_mmfts_integrity_error(exc):
             return "unverified", "SQLite integrity_check returned SQL logic error"
         raise
     with con_ctx as con:
@@ -345,7 +355,7 @@ def capture(root, files, pids, *, max_bytes, seconds, scope="chat", mode="full")
                 # Only the observed optional FTS-index check is recorded as a gap after verifying
                 # every physical B-tree table. Authentication is still mandatory; no main data check is waived.
                 optional_indexes = {"contact/contact_fts.db", "favorite/favorite_fts.db", "message/message_fts.db"}
-                if scope != "all" or rel not in optional_indexes or str(exc) != "SQL logic error":
+                if scope != "all" or rel not in optional_indexes or not _is_mmfts_integrity_error(exc):
                     raise
                 integrity, gap_reason = _verify_fts_physical_btrees(destination)
                 integrity_gaps.append({"database": rel, "reason": gap_reason})
