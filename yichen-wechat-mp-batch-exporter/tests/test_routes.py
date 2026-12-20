@@ -1,6 +1,5 @@
 """Offline route and packaging tests. Never use real articles or an API key."""
 import contextlib
-import csv
 import importlib.util
 import io
 import json
@@ -16,8 +15,6 @@ SPEC = importlib.util.spec_from_file_location("wechat_public_entry", ROOT / "scr
 entry = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(entry)
 URL = "https://mp.weixin.qq.com/s/AbCdEfGhIjKlMnOpQrSt"
-BODY = """<html><body><h1 id="activity-name">=Example</h1>
-<div id="js_content"><p>一段用于验证文章成功保存和导出的小样本。正文会保留在本地，全文超过三十个字。</p></div></body></html>"""
 
 
 class Routes(unittest.TestCase):
@@ -62,77 +59,6 @@ class Routes(unittest.TestCase):
                 self.assertNotIn("option", info)
                 self.assertNotIn("example.org", json.dumps(info))
 
-    def test_direct_free_and_index(self):
-        reader = entry.reader
-        for fmt, suffix in [("markdown", ".md"), ("html", ".html"), ("json", ".json"), ("text", ".txt")]:
-            with self.subTest(fmt=fmt), tempfile.TemporaryDirectory() as root, \
-                    mock.patch.object(reader, "fetch_direct",
-                                      return_value=(BODY, reader.extract_page(BODY))) as fetch, \
-                    mock.patch.object(reader, "fetch_relay", side_effect=AssertionError) as relay:
-                target = Path(root) / "result"
-                code, info = self.invoke("--output-dir", str(target), "--format", fmt, URL)
-                self.assertEqual((code, info["status"], info["mode"]), (0, "completed", "free"))
-                self.assertFalse(info["charged"])
-                self.assertEqual(info["success_count"], 1)
-                self.assertEqual(info["failure_count"], 0)
-                self.assertEqual(fetch.call_count, 1)
-                relay.assert_not_called()
-                with Path(info["index_csv"]).open(encoding="utf-8-sig") as stream:
-                    row, = csv.DictReader(stream)
-                self.assertEqual(row["source_url"], URL)
-                self.assertEqual(row["title"], "'=Example")
-                content = target / row["path"]
-                self.assertEqual(content.suffix, suffix)
-                self.assertIn("一段用于验证", content.read_text(encoding="utf-8"))
-                self.assertFalse(json.loads(Path(info["summary_path"]).read_text())["settings"]["relay_fallback_enabled"])
-
-    def test_list_dedup_and_partial_without_paid_fallback(self):
-        reader = entry.reader
-        with tempfile.TemporaryDirectory() as root, \
-                mock.patch.object(reader, "fetch_direct", return_value=(BODY, reader.extract_page(BODY))) as fetch, \
-                mock.patch.object(reader, "fetch_relay", side_effect=AssertionError) as relay:
-            inputs = Path(root) / "input.txt"
-            inputs.write_text(f"# test\n{URL}\nhttps://example.org/invalid\n{URL}\n", encoding="utf-8")
-            code, info = self.invoke("--file", str(inputs), "--mode", "free", "--output-dir", root)
-            self.assertEqual((code, info["status"]), (1, "partial"))
-            self.assertFalse(info["charged"])
-            self.assertNotIn("option", info)
-            self.assertEqual(info["counts"]["skipped"], 1)
-            self.assertEqual(info["success_count"], 1)
-            self.assertEqual(info["failure_count"], 1)
-            self.assertEqual(len(json.loads(Path(info["errors_json"]).read_text())), 1)
-            self.assertNotEqual(Path(info["output_dir"]), Path(root))
-            self.assertEqual(fetch.call_count, 1)
-            relay.assert_not_called()
-
-    def test_read_only_and_failed_fetch(self):
-        reader = entry.reader
-        with mock.patch.object(reader, "allocate_run_dir", side_effect=AssertionError) as allocate, \
-                mock.patch.object(reader, "fetch_direct", return_value=(BODY, reader.extract_page(BODY))), \
-                mock.patch.object(reader, "fetch_relay", side_effect=AssertionError) as relay:
-            code, info = self.invoke("--read", URL + "?scene=3")
-            self.assertEqual((code, info["status"], info["mode"]), (0, "success", "free"))
-            self.assertFalse(info["files_written"])
-            self.assertEqual(info["canonical_url"], URL)
-            self.assertEqual(info["sanitization"]["dropped_query_param_count"], 1)
-            self.assertIn("一段用于验证", info["article"]["markdown"])
-            self.assertNotIn("scene=3", json.dumps(info))
-            allocate.assert_not_called()
-            relay.assert_not_called()
-        with mock.patch.object(reader, "fetch_direct", side_effect=reader.FetchError("verification_required")), \
-                mock.patch.object(reader, "fetch_relay", side_effect=AssertionError) as relay:
-            code, info = self.invoke("--read", URL)
-            self.assertEqual((code, info["status"], info["mode"]), (1, "failed", "free"))
-            self.assertFalse(info["charged"])
-            self.assertNotIn("options", info)
-            relay.assert_not_called()
-
-    def test_read_rejects_ambiguous_input_and_limits(self):
-        for args in [("--read", URL, URL), ("--read", "--batch"), ("--read", "--output-dir", ".", URL),
-                     ("--read", "--mode", "api", URL), ("--limit", "1", URL, URL)]:
-            code, info = self.invoke(*args)
-            self.assertEqual((code, info["status"]), (2, "rejected"))
-
     def test_offline_doctor(self):
         check = subprocess.run([sys.executable, "-IB", str(ROOT / "scripts/doctor.py")],
                                text=True, capture_output=True)
@@ -143,11 +69,39 @@ class Routes(unittest.TestCase):
         self.assertFalse(info["paid_services_checked"])
         self.assertEqual(info["batch_options"], ["buyout", "api"])
 
-    def test_reader_matches_archive_skill(self):
-        canonical = ROOT.parent / "yichen-content-archive/scripts/wechat_known_url.py"
-        if not canonical.exists():
-            self.skipTest("Standalone package")
-        self.assertEqual(canonical.read_bytes(), (ROOT / "scripts/_public_articles.py").read_bytes())
+    def test_old_downloads_are_retired(self):
+        for args in [[URL], ["--read", URL], [URL, URL], ["--file", "urls.txt"],
+                     ["--batch", "--mode", "api"], ["--bat"], ["--mode", "paid"]]:
+            with self.subTest(args=args):
+                code, info = self.invoke(*args)
+                self.assertEqual((code, info["status"]), (2, "rejected"))
+                self.assertTrue(info["reader"].endswith("/yichen-wechat-reader"))
+                self.assertFalse(info["files_written"] or info["submitted"] or info["charged"])
+                self.assertNotIn(URL, json.dumps(info))
+                self.assertNotIn("urls.txt", json.dumps(info))
+
+    def test_only_one_reader_skill(self):
+        self.assertFalse((ROOT / "SKILL.md").exists())
+        package = ROOT.parent / "yichen-wechat-reader"
+        self.assertIn("name: yichen-wechat-reader", (package / "SKILL.md").read_text())
+        self.assertTrue((package / "scripts/read.py").is_file())
+
+    def test_local_analysis_keeps_counts_separate(self):
+        with tempfile.TemporaryDirectory() as folder:
+            history = Path(folder) / "history.json"
+            record = {"url": URL, "msgid": 1, "itemidx": 1,
+                      "raw": {"copyright_type": 1, "copyright_stat": 1}}
+            history.write_text(json.dumps([record, record, {"url": URL + "2", "msgid": 1, "itemidx": 2}]))
+            output = Path(folder) / "summary"
+            result = subprocess.run([sys.executable, "-IB", str(ROOT / "scripts/analyze_history.py"),
+                                     "--history-json", str(history), "--output-dir", str(output)],
+                                    check=True, text=True, capture_output=True)
+            counts = json.loads(result.stdout)
+            self.assertEqual(counts["publish_groups"], 1)
+            self.assertEqual(counts["unique_urls"], 2)
+            self.assertEqual(counts["original_articles"], 1)
+            self.assertEqual(counts["duplicate_records_removed"], 1)
+            self.assertTrue((output / "history.summary.md").exists())
 
 
 if __name__ == "__main__":

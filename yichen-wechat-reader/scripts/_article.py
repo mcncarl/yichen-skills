@@ -1,35 +1,12 @@
-#!/usr/bin/env python3
-"""Read or download known public WeChat Official Account article URLs.
-
-Only exact article URLs are accepted: ``/s/<id>`` or
-``/s?__biz=&mid=&idx=&sn=``. Account pages, history, albums and homepages are
-rejected; nothing is searched or enumerated, and the WeChat client is never
-touched.
-
-Each article is fetched anonymously (browser User-Agent, no Cookie) from the
-public WeChat page only. The down.mptext.top ``format=html`` relay was shut
-down by its operator (2026-10-31), so falling back to it is off by default and
-only happens with an explicit ``--relay-fallback``. Every response must contain
-a real ``#js_content`` body; error JSON, verification, login and deleted pages
-never count as success. The one exception is an image post ("图片消息",
-``item_show_type`` 8): it has no ``#js_content`` and is read from the page's
-``window.cgiDataNew`` data instead (description text plus the ordered picture
-list), recorded with ``content_type`` ``image_post``.
-
-``download`` also stores body images under each article's ``images/`` folder
-(WeChat image CDN only, sent with the ``Referer`` the CDN requires) and keeps a
-visible placeholder for embedded videos, which are never downloaded.
-"""
+"""Read a single public WeChat article and render Markdown, including image posts."""
 
 from __future__ import annotations
 
-import argparse
 import hashlib
 import html
 import http.client
 import json
 import re
-import secrets
 import socket
 import time
 import unicodedata
@@ -40,27 +17,21 @@ from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from html.parser import HTMLParser
 from pathlib import Path
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 
-ROUTE_BACKEND = "wechat-known-url"
-HANDOFF_VERSION = "yichen-content-handoff/v1"
+ROUTE_BACKEND = "yichen-wechat-reader"
 ARTICLE_HOST = "mp.weixin.qq.com"
 DIRECT_BACKEND = "wechat-direct"
-RELAY_BACKEND = "mptext-html"
-RELAY_HOST = "down.mptext.top"
-RELAY_ENDPOINT = f"https://{RELAY_HOST}/api/public/v1/download"
 BROWSER_USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 )
-RELAY_USER_AGENT = "yichen-content-archive/1.0 (+known public WeChat article reader)"
 DIRECT_HEADERS = {
     "User-Agent": BROWSER_USER_AGENT,
     "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.8",
     "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.6",
 }
-RELAY_HEADERS = {"User-Agent": RELAY_USER_AGENT, "Accept": "text/html"}
 # Only hosts actually seen serving article body images (live run 2026-10-31).
 # Without this Referer the CDN answers with a 140x140 placeholder instead.
 IMAGE_HOSTS = frozenset({"mmbiz.qpic.cn"})
@@ -97,20 +68,11 @@ SENSITIVE_QUERY_NAME_RE = re.compile(
 )
 
 MAX_HTML_BYTES = 12 * 1024 * 1024
-MAX_URL_FILE_BYTES = 1024 * 1024
 MAX_URL_LENGTH = 4096
-DEFAULT_LIMIT = 50
-MAX_LIMIT = 100
-DEFAULT_INTERVAL = 1.5
-MIN_INTERVAL = 1.0
-MAX_INTERVAL = 30.0
 DEFAULT_TIMEOUT = 20
 MIN_TIMEOUT = 5
 MAX_TIMEOUT = 60
 MIN_BODY_TEXT_CHARS = 30
-BLOCK_STOP_THRESHOLD = 3
-TITLE_MAX_CHARS = 60
-TITLE_MAX_BYTES = 150
 MAX_SIGNAL_CHARS = 50000
 
 SHORT_PATH_RE = re.compile(r"/s/(?P<id>[A-Za-z0-9_-]{8,64})/?")
@@ -123,8 +85,6 @@ LOCATOR_VALIDATORS = {
 REQUIRED_LOCATOR_PARAMS = ("__biz", "mid", "idx", "sn")
 CHKSM_RE = re.compile(r"[0-9A-Fa-f]{8,256}")
 
-URL_RE = re.compile(r"(?:(?:https?):)?//[^\s\"']+", re.IGNORECASE)
-QUERY_TOKEN_RE = re.compile(r"\S*[?&=]\S*")
 MD_ESCAPE_RE = re.compile(r"[\\`*_\[\]<>~|]")
 SAFE_LANG_RE = re.compile(r"[A-Za-z0-9_+#.-]{1,20}")
 # Zero-width spaces, BOM and bidi overrides; ZWJ/ZWNJ stay so emoji survive.
@@ -177,33 +137,10 @@ PAGE_STATE_MARKERS: Tuple[Tuple[str, Tuple[str, ...]], ...] = (
         ("请在微信客户端打开", "扫码登录", "请登录", "登录后查看", "微信登录"),
     ),
 )
-RELAY_MEMBERSHIP_RE = re.compile(
-    r"会员|认证|授权|登录|权限|付费|vip|member|\bauth\b|authoriz|authenticat|"
-    r"unauthor|forbidden|permission|login|api[ _-]?key",
-    re.IGNORECASE,
-)
-# A deleted/blocked article or a mismatched page is a final state; the relay
-# is never used to get around it.
-AUTHORITATIVE_REASONS = frozenset(
-    {"deleted_or_unavailable", "account_migrated", "link_invalid_or_expired", "target_mismatch"}
-)
 # The migration interstitial names the new article URL in a page variable.
 TRANSFER_TARGET_PATTERNS = (
     re.compile(r"var\s+transferTargetLink\s*=\s*'([^'\\\n]{1,2000})'"),
     re.compile(r'var\s+transferTargetLink\s*=\s*"([^"\\\n]{1,2000})"'),
-)
-# down.mptext.top was shut down by its operator (seen 2026-10-31): every request
-# gets a static "tool is offline" notice instead of article HTML.
-RELAY_OFFLINE_TITLE_RE = re.compile(
-    r"<title[^>]*>[^<]{0,120}(?:已下线|停止服务|停服)[^<]{0,120}</title>", re.IGNORECASE
-)
-RELAY_ROOT_CANONICAL_RE = re.compile(
-    r"<link\s+rel=[\"']canonical[\"']\s+href=[\"']https://down\.mptext\.top/?[\"']",
-    re.IGNORECASE,
-)
-BLOCKING_REASONS = frozenset({"blocked_or_verification", "rate_limited"})
-RELAY_TRANSPORT_REASONS = frozenset(
-    {"timeout", "network_error", "http_error", "rate_limited", "response_too_large"}
 )
 REASON_MESSAGES = {
     "invalid_url": "只接受公开 HTTPS mp.weixin.qq.com 文章链接",
@@ -224,17 +161,6 @@ REASON_MESSAGES = {
     "missing_content": "页面没有 #js_content 正文，也没有可识别的图文页文字或图片",
     "content_too_short": "#js_content 正文过短，不视为成功",
     "target_mismatch": "页面文章标识与输入链接不一致",
-    "relay_timeout": "中转请求超时",
-    "relay_network_error": "中转网络连接失败",
-    "relay_http_error": "中转返回了非 200 状态",
-    "relay_rate_limited": "中转限流（HTTP 429）",
-    "relay_response_too_large": "中转响应超过大小上限",
-    "relay_membership_required": "中转返回会员/认证限制 JSON，未取得正文",
-    "relay_error_json": "中转返回错误 JSON 而不是正文 HTML",
-    "relay_unexpected_content": "中转响应不是 HTML",
-    "relay_offline": "中转 down.mptext.top 已下线（返回停服说明页），未取得正文；本次运行后续条目不再请求中转",
-    "duplicate_input": "与前面的输入是同一篇文章，已跳过",
-    "stopped_after_repeated_blocking": "连续遇到验证或限流，已停止后续请求",
     "write_failed": "正文文件写入失败",
     "image_download_partial": "正文已保存，但部分图片没有存到本地（见 failed_images，Markdown 对这些图片保留原链接）",
     "image_host_not_allowed": "图片不在微信图片 CDN 白名单主机上，未下载",
@@ -390,33 +316,8 @@ class ImagePost:
     published_at: Optional[str]
 
 
-@dataclass
-class FetchOutcome:
-    ok: bool
-    backend_used: Optional[str]
-    page: Optional[PageExtraction]
-    html_text: Optional[str]
-    reason: Optional[str]
-    attempts: List[Dict[str, Any]] = field(default_factory=list)
-    details: Dict[str, Any] = field(default_factory=dict)
-
-
-@dataclass
-class InputItem:
-    ref: str
-    article: Optional[KnownArticle]
-    error: Optional[ArchiveError]
-
-
 def now_iso() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
-
-
-def sanitized_message(value: str) -> str:
-    """Drop URLs and query-like tokens so discarded parameters never surface."""
-    text = URL_RE.sub("[URL]", value or "")
-    text = QUERY_TOKEN_RE.sub("[REDACTED]", text)
-    return " ".join(text.split())[:300] or "invalid_arguments"
 
 
 # ---------------------------------------------------------------------------
@@ -531,11 +432,6 @@ class _ArticleRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, article.canonical_url)
 
 
-class _NoRedirectHandler(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, req, fp, code, msg, headers, newurl):  # type: ignore[override]
-        return None
-
-
 def image_download_url(src: Optional[str]) -> Optional[str]:
     """The https URL to fetch for a body image, or None when its host is not allowlisted."""
     url = safe_http_url(src)
@@ -590,47 +486,12 @@ class _ImageRedirectHandler(urllib.request.HTTPRedirectHandler):
 
 # No opener has a cookie processor, so no Cookie header is ever sent.
 DIRECT_OPENER = urllib.request.build_opener(_ArticleRedirectHandler())
-RELAY_OPENER = urllib.request.build_opener(_NoRedirectHandler())
 IMAGE_OPENER = urllib.request.build_opener(_ImageRedirectHandler())
 
 
 def open_request(opener: urllib.request.OpenerDirector, request: urllib.request.Request, timeout: int):
     """Network seam; tests replace this function."""
     return opener.open(request, timeout=timeout)
-
-
-def _monotonic() -> float:
-    return time.monotonic()
-
-
-def _sleep(seconds: float) -> None:
-    time.sleep(seconds)
-
-
-class Throttle:
-    """Keep at least ``interval`` seconds between the end of one request and the next."""
-
-    def __init__(
-        self,
-        interval: float,
-        *,
-        clock: Optional[Callable[[], float]] = None,
-        sleep: Optional[Callable[[float], None]] = None,
-    ) -> None:
-        self.interval = interval
-        self._clock = clock or _monotonic
-        self._sleep = sleep or _sleep
-        self._last: Optional[float] = None
-
-    def wait(self) -> None:
-        if self._last is None:
-            return
-        remaining = self.interval - (self._clock() - self._last)
-        if remaining > 0:
-            self._sleep(remaining)
-
-    def mark(self) -> None:
-        self._last = self._clock()
 
 
 def http_get(
@@ -668,20 +529,6 @@ def http_get(
     if len(body) > MAX_HTML_BYTES:
         raise FetchError("response_too_large", http_status=status)
     return HttpResponse(status=status, content_type=content_type, charset=charset, body=body)
-
-
-def throttled_get(
-    throttle: Throttle,
-    opener: urllib.request.OpenerDirector,
-    url: str,
-    headers: Dict[str, str],
-    timeout: int,
-) -> HttpResponse:
-    throttle.wait()
-    try:
-        return http_get(opener, url, headers, timeout)
-    finally:
-        throttle.mark()
 
 
 def image_extension(content_type: str, body: bytes) -> Optional[str]:
@@ -1796,13 +1643,6 @@ def failure_error(reason: str, html_text: str, http_status: Optional[int]) -> Fe
     return FetchError(reason, http_status=http_status, details=details)
 
 
-def relay_offline_page(text: str, page: PageExtraction) -> bool:
-    if page.content_found:
-        return False
-    head = text[:20000]
-    return bool(RELAY_OFFLINE_TITLE_RE.search(head) or RELAY_ROOT_CANONICAL_RE.search(head))
-
-
 def verify_identity(article: KnownArticle, page: PageExtraction) -> None:
     if not page.page_canonical_url:
         return
@@ -1819,9 +1659,9 @@ def verify_identity(article: KnownArticle, page: PageExtraction) -> None:
 
 
 def fetch_direct(
-    article: KnownArticle, *, timeout: int, throttle: Throttle
+    article: KnownArticle, *, timeout: int
 ) -> Tuple[str, PageExtraction]:
-    response = throttled_get(throttle, DIRECT_OPENER, article.canonical_url, DIRECT_HEADERS, timeout)
+    response = http_get(DIRECT_OPENER, article.canonical_url, DIRECT_HEADERS, timeout)
     if response.status != 200:
         raise FetchError("http_error", f"HTTP {response.status}", http_status=response.status)
     content_type = response.content_type.lower()
@@ -1836,170 +1676,9 @@ def fetch_direct(
     return html_text, page
 
 
-def _json_strings(value: Any, depth: int = 0) -> List[str]:
-    if depth > 4:
-        return []
-    if isinstance(value, str):
-        return [value]
-    if isinstance(value, dict):
-        return [text for key, item in list(value.items())[:50] for text in [str(key), *_json_strings(item, depth + 1)]]
-    if isinstance(value, list):
-        return [text for item in value[:50] for text in _json_strings(item, depth + 1)]
-    return []
-
-
-def classify_relay_json(text: str) -> str:
-    # Decoded strings also catch Chinese messages sent as JSON unicode escapes.
-    haystack = text[:8192]
-    try:
-        haystack += " " + " ".join(_json_strings(json.loads(text)))[:8192]
-    except ValueError:
-        pass
-    return (
-        "relay_membership_required"
-        if RELAY_MEMBERSHIP_RE.search(haystack)
-        else "relay_error_json"
-    )
-
-
-def fetch_relay(
-    article: KnownArticle, *, timeout: int, throttle: Throttle
-) -> Tuple[str, PageExtraction]:
-    # Only the normalized public article URL is sent to the relay.
-    query = urllib.parse.urlencode({"url": article.canonical_url, "format": "html"})
-    try:
-        response = throttled_get(
-            throttle, RELAY_OPENER, f"{RELAY_ENDPOINT}?{query}", RELAY_HEADERS, timeout
-        )
-    except FetchError as exc:
-        if exc.reason in RELAY_TRANSPORT_REASONS:
-            raise FetchError(f"relay_{exc.reason}", http_status=exc.http_status) from None
-        raise
-    if response.status != 200:
-        raise FetchError("relay_http_error", http_status=response.status)
-    text = decode_body(response)
-    head = text.lstrip("\ufeff \t\r\n")
-    if "json" in response.content_type.lower() or head[:1] in {"{", "["}:
-        # The JSON body is classified in memory and never persisted.
-        raise FetchError(classify_relay_json(head), http_status=response.status)
-    if "<" not in head[:4096]:
-        raise FetchError("relay_unexpected_content", http_status=response.status)
-    page = extract_page(text)
-    if relay_offline_page(text, page):
-        raise FetchError("relay_offline", http_status=response.status)
-    reason = page_failure(page, text)
-    if reason:
-        raise failure_error(reason, text, response.status)
-    verify_identity(article, page)
-    return text, page
-
-
-def _attempt(backend: str, error: Optional[FetchError] = None) -> Dict[str, Any]:
-    if error is None:
-        return {"backend": backend, "status": "success", "reason": None, "http_status": None}
-    return {
-        "backend": backend,
-        "status": "failed",
-        "reason": error.reason,
-        "http_status": error.http_status,
-    }
-
-
-def fetch_article(
-    article: KnownArticle, *, timeout: int, throttle: Throttle, relay_enabled: bool
-) -> FetchOutcome:
-    attempts: List[Dict[str, Any]] = []
-    try:
-        html_text, page = fetch_direct(article, timeout=timeout, throttle=throttle)
-        attempts.append(_attempt(DIRECT_BACKEND))
-        return FetchOutcome(True, DIRECT_BACKEND, page, html_text, None, attempts)
-    except FetchError as exc:
-        direct_reason = exc.reason
-        direct_details = exc.details
-        attempts.append(_attempt(DIRECT_BACKEND, exc))
-    if direct_reason in AUTHORITATIVE_REASONS or not relay_enabled:
-        return FetchOutcome(False, None, None, None, direct_reason, attempts, direct_details)
-    try:
-        html_text, page = fetch_relay(article, timeout=timeout, throttle=throttle)
-        attempts.append(_attempt(RELAY_BACKEND))
-        return FetchOutcome(True, RELAY_BACKEND, page, html_text, None, attempts)
-    except FetchError as exc:
-        attempts.append(_attempt(RELAY_BACKEND, exc))
-        if exc.reason in AUTHORITATIVE_REASONS:
-            return FetchOutcome(False, None, None, None, exc.reason, attempts, exc.details)
-        return FetchOutcome(False, None, None, None, direct_reason, attempts, direct_details)
-
-
-def relay_contacted(attempts: Sequence[Dict[str, Any]]) -> bool:
-    return any(item.get("backend") == RELAY_BACKEND for item in attempts)
-
-
-def relay_reported_offline(attempts: Sequence[Dict[str, Any]]) -> bool:
-    return any(
-        item.get("backend") == RELAY_BACKEND and item.get("reason") == "relay_offline"
-        for item in attempts
-    )
-
-
-# ---------------------------------------------------------------------------
-# Output
-
-
-def safe_title(title: Optional[str], fallback: str = "article") -> str:
-    text = unicodedata.normalize("NFC", title or "").translate(INVISIBLE_CHARS)
-    text = "".join(
-        " " if unicodedata.category(ch) in {"Cc", "Cf", "Zl", "Zp"} else ch for ch in text
-    )
-    text = re.sub(r'[\\/:*?"<>|#^\[\]]', "_", text)
-    text = re.sub(r"\s+", " ", text)
-    text = re.sub(r"_{2,}", "_", text)
-    text = text.strip(" ._-")
-    text = text[:TITLE_MAX_CHARS]
-    encoded = text.encode("utf-8")[:TITLE_MAX_BYTES]
-    text = encoded.decode("utf-8", errors="ignore").strip(" ._-")
-    if not text or set(text) <= {"."}:
-        return fallback
-    return text
-
-
-def default_output_root() -> Path:
-    return Path.home() / "Downloads" / "wechat-mp-known"
-
-
-def allocate_run_dir(requested: Optional[str]) -> Path:
-    """Exclusively create a new run directory; never reuse an existing one."""
-    if requested:
-        base = Path(requested).expanduser()
-    else:
-        stamp = datetime.now().astimezone().strftime("%Y%m%d-%H%M%S")
-        base = default_output_root() / f"{stamp}-{secrets.token_hex(3)}"
-    base = base.absolute()
-    try:
-        base.parent.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        raise ArchiveError("output_dir_unavailable", "无法创建输出目录的上级目录") from exc
-    candidate = base
-    for counter in range(1, 1001):
-        try:
-            candidate.mkdir(mode=0o700)
-            return candidate.resolve()
-        except FileExistsError:
-            # Same numbering as the other executors: the first rerun is -run-2.
-            candidate = base.with_name(f"{base.name}-run-{counter + 1}")
-        except OSError as exc:
-            raise ArchiveError("output_dir_unavailable", "无法创建新的 run 目录") from exc
-    raise ArchiveError("output_dir_unavailable", "找不到不冲突的 run 目录名")
-
-
 def write_text_exclusive(path: Path, text: str) -> None:
     with path.open("x", encoding="utf-8") as handle:
         handle.write(text)
-
-
-def write_json_exclusive(path: Path, payload: Any) -> None:
-    with path.open("x", encoding="utf-8") as handle:
-        json.dump(payload, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
 
 
 def write_bytes_via_part(path: Path, data: bytes) -> None:
@@ -2124,80 +1803,6 @@ def render_article_document(
     return "\n".join(lines).rstrip() + "\n"
 
 
-def article_metadata(
-    article: KnownArticle,
-    page: PageExtraction,
-    backend_used: str,
-    fetched_at: str,
-    image_records: List[Dict[str, Any]],
-) -> Dict[str, Any]:
-    return {
-        "schema_version": "wechat-known-url-article/v1",
-        "title": page.title,
-        "account_name": page.account_name,
-        "author": page.author,
-        "published_at": page.published_at,
-        "canonical_url": article.canonical_url,
-        "page_canonical_url": page.page_canonical_url,
-        "route_backend": ROUTE_BACKEND,
-        "backend_used": backend_used,
-        "fetched_at": fetched_at,
-        "content_type": page.content_type,
-        "text_chars": page.text_chars,
-        "image_count": len(page.images),
-        "image_status": image_status(image_records),
-        "images": image_records,
-        "video_count": len(page.videos),
-        "videos": list(page.videos),
-        "videos_downloaded": False,
-    }
-
-
-def write_article_files(
-    articles_dir: Path,
-    position: int,
-    article: KnownArticle,
-    page: PageExtraction,
-    backend_used: str,
-    html_text: Optional[str],
-    fetched_at: str,
-    save_html: bool,
-    *,
-    timeout: int = DEFAULT_TIMEOUT,
-) -> Tuple[List[str], List[Dict[str, Any]]]:
-    """Write one article into its own folder: Markdown, metadata.json, images/ and optional HTML."""
-    stem = f"{position:03d}-{safe_title(page.title)}"
-    article_dir = articles_dir / stem
-    article_dir.mkdir(mode=0o700)
-    mapping, image_records = localize_images(article_dir, page, timeout=timeout)
-    markdown_path = article_dir / f"{stem}.md"
-    write_text_exclusive(
-        markdown_path,
-        render_article_document(
-            page,
-            article,
-            backend_used,
-            fetched_at,
-            markdown=localized_markdown(page, mapping),
-            local_image_count=len(mapping),
-        ),
-    )
-    metadata_path = article_dir / "metadata.json"
-    write_json_exclusive(
-        metadata_path, article_metadata(article, page, backend_used, fetched_at, image_records)
-    )
-    paths = [str(markdown_path), str(metadata_path)]
-    if save_html and html_text is not None:
-        html_path = article_dir / f"{stem}.html"
-        write_text_exclusive(html_path, html_text)
-        paths.append(str(html_path))
-    return paths, image_records
-
-
-# ---------------------------------------------------------------------------
-# Commands
-
-
 def article_payload(article: KnownArticle, page: PageExtraction) -> Dict[str, Any]:
     return {
         "title": page.title,
@@ -2207,7 +1812,7 @@ def article_payload(article: KnownArticle, page: PageExtraction) -> Dict[str, An
         "canonical_url": article.canonical_url,
         "page_canonical_url": page.page_canonical_url,
         "content_type": page.content_type,
-        "markdown": page.markdown,
+        "markdown": localized_markdown(page, {}),
         "images": [recorded_image_url(src) for src in page.images],
         "image_count": len(page.images),
         "images_downloaded": False,
@@ -2215,553 +1820,3 @@ def article_payload(article: KnownArticle, page: PageExtraction) -> Dict[str, An
         "videos": list(page.videos),
         "text_chars": page.text_chars,
     }
-
-
-def run_read(args: argparse.Namespace) -> Dict[str, Any]:
-    return read_article(args, normalize_article_url(args.url))
-
-
-def read_article(args: argparse.Namespace, article: KnownArticle) -> Dict[str, Any]:
-    """Read a validated link without dropping the original sanitization counts."""
-    outcome = fetch_article(
-        article,
-        timeout=args.timeout,
-        throttle=Throttle(MIN_INTERVAL),
-        relay_enabled=args.relay_fallback,
-    )
-    result: Dict[str, Any] = {
-        "ok": outcome.ok,
-        "status": "success" if outcome.ok else "failed",
-        "platform": "wechat",
-        "operation": "read",
-        "route_backend": ROUTE_BACKEND,
-        "backend_used": outcome.backend_used,
-        "authentication": "anonymous",
-        "discovery_performed": False,
-        "files_written": False,
-        "relay_contacted": relay_contacted(outcome.attempts),
-        "canonical_url": article.canonical_url,
-        "sanitization": {"dropped_query_param_count": article.dropped_param_count},
-        "attempts": outcome.attempts,
-        "fetched_at": now_iso(),
-    }
-    if outcome.ok and outcome.page is not None:
-        result["article"] = article_payload(article, outcome.page)
-    else:
-        result["reason"] = outcome.reason
-        result["error"] = REASON_MESSAGES.get(outcome.reason or "", outcome.reason)
-        if outcome.reason == "account_migrated":
-            result["migrated_to"] = outcome.details.get("migrated_to")
-        if relay_reported_offline(outcome.attempts):
-            result["relay_offline_detected"] = True
-    return result
-
-
-def collect_inputs(args: argparse.Namespace) -> Tuple[str, List[InputItem]]:
-    if not args.url_file:
-        # A single positional URL must be valid before any side effect.
-        return "known_urls", [InputItem("input:1", normalize_article_url(args.url), None)]
-
-    path = Path(args.url_file).expanduser()
-    try:
-        if not path.is_file():
-            raise ArchiveError("url_file_unreadable", "URL 文件不存在或不是普通文件")
-        if path.stat().st_size > MAX_URL_FILE_BYTES:
-            raise ArchiveError("url_file_too_large", "URL 文件超过 1 MiB")
-        text = path.read_bytes().decode("utf-8-sig")
-    except UnicodeDecodeError as exc:
-        raise ArchiveError("url_file_unreadable", "URL 文件不是 UTF-8 文本") from exc
-    except OSError as exc:
-        raise ArchiveError("url_file_unreadable", "URL 文件无法读取") from exc
-
-    lines = [
-        (number, line.strip())
-        for number, line in enumerate(text.splitlines(), 1)
-        if line.strip() and not line.strip().startswith("#")
-    ]
-    if not lines:
-        raise ArchiveError("no_urls", "URL 文件里没有任何链接行")
-    if len(lines) > args.limit:
-        raise ArchiveError(
-            "limit_exceeded",
-            f"URL 文件有 {len(lines)} 条链接，超过 --limit {args.limit}（上限 {MAX_LIMIT}）；请拆分文件或调整 --limit",
-        )
-    items: List[InputItem] = []
-    for number, value in lines:
-        ref = f"{path.name}:{number}"
-        try:
-            items.append(InputItem(ref, normalize_article_url(value), None))
-        except ArchiveError as exc:
-            items.append(InputItem(ref, None, exc))
-    return "url_file", items
-
-
-def _row(
-    *,
-    item_ref: str,
-    source_ref: str,
-    status: str,
-    fetched_at: str,
-    article: Optional[KnownArticle] = None,
-    outcome: Optional[FetchOutcome] = None,
-    artifact_paths: Optional[List[str]] = None,
-    reason: Optional[str] = None,
-    image_records: Optional[List[Dict[str, Any]]] = None,
-) -> Dict[str, Any]:
-    page = outcome.page if outcome and outcome.ok else None
-    row: Dict[str, Any] = {
-        "item_ref": item_ref,
-        "platform": "wechat",
-        "source_url_ref": source_ref,
-        "requested_actions": ["download"],
-        "status": status,
-        "artifact_paths": artifact_paths or [],
-        "route_backend": ROUTE_BACKEND,
-        "backend_used": outcome.backend_used if outcome else None,
-        "canonical_url": article.canonical_url if article else None,
-        "title": page.title if page else None,
-        "account_name": page.account_name if page else None,
-        "author": page.author if page else None,
-        "published_at": page.published_at if page else None,
-        "image_urls": [recorded_image_url(src) for src in page.images] if page else [],
-        "reason": reason,
-        "attempts": outcome.attempts if outcome else [],
-        "fetched_at": fetched_at,
-    }
-    if image_records is not None:
-        row["image_status"] = image_status(image_records)
-        row["image_local_count"] = sum(item["status"] == "success" for item in image_records)
-        row["failed_images"] = failed_images(image_records)
-    if page is not None:
-        row["content_type"] = page.content_type
-        row["video_count"] = len(page.videos)
-        row["videos"] = list(page.videos)
-    if reason == "account_migrated" and outcome is not None:
-        row["migrated_to"] = outcome.details.get("migrated_to")
-    return row
-
-
-def run_download(args: argparse.Namespace) -> Dict[str, Any]:
-    input_kind, items = collect_inputs(args)
-    return archive_items(args, input_kind, items)
-
-
-def archive_items(args: argparse.Namespace, input_kind: str, items: List[InputItem]) -> Dict[str, Any]:
-    """Archive an already parsed run, sharing throttling and de-duplication across inputs."""
-    if not items or not 1 <= len(items) <= args.limit <= MAX_LIMIT:
-        raise ArchiveError("limit_exceeded", "请检查输入条数与本次处理上限")
-    started_at = now_iso()
-    run_dir = allocate_run_dir(args.output_dir)
-    articles_dir = run_dir / "wechat"
-    articles_dir.mkdir(mode=0o700)
-
-    throttle = Throttle(args.interval)
-    relay_enabled = bool(args.relay_fallback)
-    rows: List[Dict[str, Any]] = []
-    failures: List[Dict[str, Any]] = []
-    skipped: List[Dict[str, Any]] = []
-    seen: Dict[str, str] = {}
-    consecutive_blocks = 0
-    stopped_early = False
-    any_relay = False
-    relay_offline = False
-
-    for position, item in enumerate(items, 1):
-        item_ref = f"wechat:{position:03d}"
-        fetched_at = now_iso()
-        if item.error is not None or item.article is None:
-            reason = item.error.reason if item.error else "invalid_url"
-            status = "unsupported" if reason == "unsupported_url" else "failed"
-            rows.append(
-                _row(item_ref=item_ref, source_ref=item.ref, status=status, fetched_at=fetched_at, reason=reason)
-            )
-            failures.append(
-                {"item_ref": item_ref, "source_url_ref": item.ref, "stage": "validate", "reason": reason}
-            )
-            continue
-        article = item.article
-        if article.canonical_url in seen:
-            rows.append(
-                _row(
-                    item_ref=item_ref,
-                    source_ref=item.ref,
-                    status="skipped",
-                    fetched_at=fetched_at,
-                    article=article,
-                    reason="duplicate_input",
-                )
-            )
-            skipped.append(
-                {
-                    "item_ref": item_ref,
-                    "source_url_ref": item.ref,
-                    "reason": "duplicate_input",
-                    "duplicate_of": seen[article.canonical_url],
-                }
-            )
-            continue
-        seen[article.canonical_url] = item_ref
-        if stopped_early:
-            reason = "stopped_after_repeated_blocking"
-            rows.append(
-                _row(
-                    item_ref=item_ref,
-                    source_ref=item.ref,
-                    status="skipped",
-                    fetched_at=fetched_at,
-                    article=article,
-                    reason=reason,
-                )
-            )
-            skipped.append({"item_ref": item_ref, "source_url_ref": item.ref, "reason": reason})
-            continue
-
-        outcome = fetch_article(
-            article, timeout=args.timeout, throttle=throttle, relay_enabled=relay_enabled
-        )
-        any_relay = any_relay or relay_contacted(outcome.attempts)
-        if relay_reported_offline(outcome.attempts):
-            # A shut-down relay answers every URL with the same notice; stop sending it URLs.
-            relay_offline = True
-            relay_enabled = False
-        fetched_at = now_iso()
-        if outcome.ok and outcome.page is not None and outcome.backend_used:
-            consecutive_blocks = 0
-            try:
-                paths, image_records = write_article_files(
-                    articles_dir,
-                    position,
-                    article,
-                    outcome.page,
-                    outcome.backend_used,
-                    outcome.html_text,
-                    fetched_at,
-                    args.save_html,
-                    timeout=args.timeout,
-                )
-            except OSError:
-                rows.append(
-                    _row(
-                        item_ref=item_ref,
-                        source_ref=item.ref,
-                        status="failed",
-                        fetched_at=fetched_at,
-                        article=article,
-                        outcome=outcome,
-                        reason="write_failed",
-                    )
-                )
-                failures.append(
-                    {"item_ref": item_ref, "source_url_ref": item.ref, "stage": "write", "reason": "write_failed"}
-                )
-                continue
-            rows.append(
-                _row(
-                    item_ref=item_ref,
-                    source_ref=item.ref,
-                    status="success",
-                    fetched_at=fetched_at,
-                    article=article,
-                    outcome=outcome,
-                    artifact_paths=paths,
-                    image_records=image_records,
-                )
-            )
-            missing = failed_images(image_records)
-            if missing:
-                # The article itself succeeded; the run is partial and lists the images.
-                failures.append(
-                    {
-                        "item_ref": item_ref,
-                        "source_url_ref": item.ref,
-                        "stage": "images",
-                        "reason": "image_download_partial",
-                        "failed_images": missing,
-                    }
-                )
-            continue
-
-        rows.append(
-            _row(
-                item_ref=item_ref,
-                source_ref=item.ref,
-                status="failed",
-                fetched_at=fetched_at,
-                article=article,
-                outcome=outcome,
-                reason=outcome.reason,
-            )
-        )
-        failure: Dict[str, Any] = {
-            "item_ref": item_ref,
-            "source_url_ref": item.ref,
-            "stage": "fetch",
-            "reason": outcome.reason,
-            "attempts": outcome.attempts,
-        }
-        if outcome.reason == "account_migrated":
-            failure["migrated_to"] = outcome.details.get("migrated_to")
-        failures.append(failure)
-        consecutive_blocks = consecutive_blocks + 1 if outcome.reason in BLOCKING_REASONS else 0
-        if consecutive_blocks >= BLOCK_STOP_THRESHOLD:
-            stopped_early = True
-
-    return write_run_artifacts(
-        run_dir=run_dir,
-        articles_dir=articles_dir,
-        input_kind=input_kind,
-        rows=rows,
-        failures=failures,
-        skipped=skipped,
-        args=args,
-        relay_was_contacted=any_relay,
-        stopped_early=stopped_early,
-        started_at=started_at,
-        relay_offline_detected=relay_offline,
-    )
-
-
-def write_run_artifacts(
-    *,
-    run_dir: Path,
-    articles_dir: Path,
-    input_kind: str,
-    rows: List[Dict[str, Any]],
-    failures: List[Dict[str, Any]],
-    skipped: List[Dict[str, Any]],
-    args: argparse.Namespace,
-    relay_was_contacted: bool,
-    stopped_early: bool,
-    started_at: str,
-    relay_offline_detected: bool = False,
-) -> Dict[str, Any]:
-    counts = {
-        "input": len(rows),
-        "success": sum(1 for row in rows if row["status"] == "success"),
-        "failed": sum(1 for row in rows if row["status"] == "failed"),
-        "skipped": sum(1 for row in rows if row["status"] == "skipped"),
-        "unsupported": sum(1 for row in rows if row["status"] == "unsupported"),
-    }
-    image_rows = [row for row in rows if "image_status" in row]
-    image_counts = {
-        "total": sum(row["image_local_count"] + len(row["failed_images"]) for row in image_rows),
-        "downloaded": sum(row["image_local_count"] for row in image_rows),
-        "failed": sum(len(row["failed_images"]) for row in image_rows),
-    }
-    if counts["success"] == counts["input"] and not image_counts["failed"]:
-        status = "completed"
-    elif counts["success"]:
-        status = "partial"
-    else:
-        status = "failed"
-    artifact_paths = [path for row in rows for path in row["artifact_paths"]]
-    scope = {"platforms": ["wechat"], "input_kind": input_kind, "discovery_performed": False}
-    authorization = {
-        "private_read_authorized_this_turn": False,
-        "download_authorized_this_turn": True,
-        "authorization_not_transferable": True,
-    }
-
-    manifest_path = run_dir / "archive-manifest.jsonl"
-    with manifest_path.open("x", encoding="utf-8") as handle:
-        for row in rows:
-            handle.write(json.dumps(row, ensure_ascii=False) + "\n")
-    failures_path = run_dir / "failures.json"
-    write_json_exclusive(failures_path, failures)
-    summary_path = run_dir / "run-summary.json"
-    write_json_exclusive(
-        summary_path,
-        {
-            "schema_version": "wechat-known-url-run/v1",
-            "operation": "download",
-            "status": status,
-            "scope": scope,
-            "route_backend": ROUTE_BACKEND,
-            "authorization": authorization,
-            "settings": {
-                "limit": args.limit,
-                "interval_seconds": args.interval,
-                "timeout_seconds": args.timeout,
-                "relay_fallback_enabled": bool(args.relay_fallback),
-                "relay_host": RELAY_HOST,
-                "relay_format": "html",
-                "save_html": bool(args.save_html),
-                "cookies_sent": False,
-                "image_hosts": sorted(IMAGE_HOSTS),
-                "image_referer": IMAGE_HEADERS["Referer"],
-                "max_image_bytes": MAX_IMAGE_BYTES,
-                "max_images_per_article": MAX_IMAGES_PER_ARTICLE,
-                "videos_downloaded": False,
-            },
-            "counts": counts,
-            "image_counts": image_counts,
-            "relay_contacted": relay_was_contacted,
-            "relay_offline_detected": relay_offline_detected,
-            "stopped_early": stopped_early,
-            "artifacts": artifact_paths,
-            "failures": failures,
-            "skipped": skipped,
-            "started_at": started_at,
-            "finished_at": now_iso(),
-        },
-    )
-    handoff_path = run_dir / "handoff.json"
-    write_json_exclusive(
-        handoff_path,
-        {
-            "handoff_version": HANDOFF_VERSION,
-            "producer_skill": "yichen-content-archive",
-            "operation": "content_archive",
-            "scope": scope,
-            "authorization": authorization,
-            "artifacts": [
-                {"kind": "archive_manifest", "path": str(manifest_path), "count": len(rows)},
-                {"kind": "run_summary", "path": str(summary_path), "count": 1},
-                {"kind": "failures", "path": str(failures_path), "count": len(failures)},
-                {"kind": "article_markdown", "path": str(articles_dir), "count": counts["success"]},
-            ],
-            "counts": counts,
-            "failures": [
-                {"item_ref": item["item_ref"], "stage": item["stage"], "reason": item["reason"]}
-                for item in failures
-            ],
-            "next_step": {"action": "none", "requires_explicit_user_request": True},
-        },
-    )
-    return {
-        "ok": status == "completed",
-        "status": status,
-        "platform": "wechat",
-        "operation": "download",
-        "route_backend": ROUTE_BACKEND,
-        "discovery_performed": False,
-        "counts": counts,
-        "image_counts": image_counts,
-        "relay_contacted": relay_was_contacted,
-        "relay_offline_detected": relay_offline_detected,
-        "stopped_early": stopped_early,
-        "output_dir": str(run_dir),
-        "articles_dir": str(articles_dir),
-        "manifest_path": str(manifest_path),
-        "summary_path": str(summary_path),
-        "failures_path": str(failures_path),
-        "handoff_path": str(handoff_path),
-    }
-
-
-class _JsonArgumentParser(argparse.ArgumentParser):
-    """Turn argparse failures into a JSON rejection instead of bare stderr."""
-
-    def error(self, message: str) -> None:  # type: ignore[override]
-        raise ArchiveError("invalid_arguments", sanitized_message(message))
-
-
-def _add_fetch_arguments(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
-        "--timeout",
-        type=int,
-        default=DEFAULT_TIMEOUT,
-        help=f"单次请求超时秒数（{MIN_TIMEOUT}-{MAX_TIMEOUT}）",
-    )
-    relay = parser.add_mutually_exclusive_group()
-    relay.add_argument(
-        "--relay-fallback",
-        action="store_true",
-        help=(
-            f"直读失败时显式回退 {RELAY_HOST}；该中转 2026-10-31 已停服，"
-            "开启通常只会得到 relay_offline"
-        ),
-    )
-    relay.add_argument(
-        "--no-relay-fallback",
-        action="store_true",
-        help="兼容旧参数：不回退中转（现为默认行为）",
-    )
-
-
-def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
-    parser = _JsonArgumentParser(
-        prog="wechat_known_url.py",
-        description="匿名读取或下载用户已给出的公开公众号文章链接；不搜索、不枚举账号历史",
-    )
-    subparsers = parser.add_subparsers(dest="command", required=True)
-    read_parser = subparsers.add_parser("read", help="只读一篇文章，stdout 输出 JSON，不写盘")
-    read_parser.add_argument("url")
-    _add_fetch_arguments(read_parser)
-
-    download_parser = subparsers.add_parser("download", help="下载已知文章到新的 run 目录")
-    source = download_parser.add_mutually_exclusive_group(required=True)
-    source.add_argument("url", nargs="?")
-    source.add_argument("--url-file", help="每行一个文章 URL；空行和 # 注释行忽略")
-    download_parser.add_argument(
-        "--output-dir", help="run 目录；已存在时自动改用不冲突的 -run-N"
-    )
-    download_parser.add_argument(
-        "--limit", type=int, default=DEFAULT_LIMIT, help=f"本次最多处理条数（1-{MAX_LIMIT}）"
-    )
-    download_parser.add_argument(
-        "--interval",
-        type=float,
-        default=DEFAULT_INTERVAL,
-        help=f"相邻请求最小间隔秒数（{MIN_INTERVAL:g}-{MAX_INTERVAL:g}）",
-    )
-    download_parser.add_argument(
-        "--save-html", action="store_true", help="同时在文章目录保存原始 HTML"
-    )
-    _add_fetch_arguments(download_parser)
-
-    args = parser.parse_args(argv)
-    if not MIN_TIMEOUT <= args.timeout <= MAX_TIMEOUT:
-        raise ArchiveError("invalid_arguments", f"--timeout 必须在 {MIN_TIMEOUT}-{MAX_TIMEOUT} 秒之间")
-    if args.command == "download":
-        if not 1 <= args.limit <= MAX_LIMIT:
-            raise ArchiveError("limit_out_of_range", f"--limit 必须在 1-{MAX_LIMIT} 之间")
-        if not MIN_INTERVAL <= args.interval <= MAX_INTERVAL:
-            raise ArchiveError(
-                "invalid_arguments",
-                f"--interval 必须在 {MIN_INTERVAL:g}-{MAX_INTERVAL:g} 秒之间",
-            )
-    return args
-
-
-def emit(payload: Dict[str, Any]) -> None:
-    print(json.dumps(payload, ensure_ascii=False, indent=2))
-
-
-def main(argv: Optional[Sequence[str]] = None) -> int:
-    command = None
-    try:
-        args = parse_args(argv)
-        command = args.command
-        result = run_read(args) if command == "read" else run_download(args)
-    except ArchiveError as exc:
-        emit(
-            {
-                "ok": False,
-                "status": "rejected",
-                "platform": "wechat",
-                "operation": command,
-                "reason": exc.reason,
-                "error": sanitized_message(str(exc)),
-                "side_effects_performed": False,
-            }
-        )
-        return 2
-    except Exception as exc:
-        emit(
-            {
-                "ok": False,
-                "status": "failed",
-                "platform": "wechat",
-                "operation": command,
-                "reason": "unexpected_local_error",
-                "error": type(exc).__name__,
-            }
-        )
-        return 1
-    emit(result)
-    return 0 if result.get("ok") else 1
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())

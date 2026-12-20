@@ -43,7 +43,7 @@ This repository references and adapts ideas/workflows from external projects.
 
 - Upstream: https://github.com/wechat-article/wechat-article-exporter
 - License: MIT
-- Earlier versions of `yichen-wechat-mp-batch-exporter` referenced the hosted exporter for history sync and downloads. Its [hosted service closed](https://github.com/wechat-article/wechat-article-exporter#readme). The current public entry uses the repository's direct article reader with relay fallback disabled. No upstream source is bundled.
+- Earlier versions of `yichen-wechat-mp-batch-exporter` referenced the hosted exporter for history sync and downloads. Its [hosted service closed](https://github.com/wechat-article/wechat-article-exporter#readme). The collection now distributes a [pinned copy](./scripts/reader.lock.json) of [yichen-wechat-reader](https://github.com/mcncarl/yichen-wechat-reader) for one public link at a time. See its [source and attribution](./yichen-wechat-reader/THIRD_PARTY_NOTICES.md). No upstream source is bundled.
 
 ## 5) wechat-article/wxdown-service
 

@@ -12,6 +12,9 @@ name: Research skills contracts
       - 'plugins/yichen-grok-consult/**'
       - 'yichen-chatgpt/**'
       - 'yichen-wechat-mp-batch-exporter/**'
+      - 'yichen-wechat-reader/**'
+      - 'scripts/sync_wechat_reader.py'
+      - 'scripts/reader.lock.json'
       - 'yichen-mac-wechat-dual-open/**'
       - 'yichen-agent-memory/**'
       - 'scripts/compare_installed_skills.py'
@@ -32,6 +35,9 @@ name: Research skills contracts
       - 'plugins/yichen-grok-consult/**'
       - 'yichen-chatgpt/**'
       - 'yichen-wechat-mp-batch-exporter/**'
+      - 'yichen-wechat-reader/**'
+      - 'scripts/sync_wechat_reader.py'
+      - 'scripts/reader.lock.json'
       - 'yichen-mac-wechat-dual-open/**'
       - 'yichen-agent-memory/**'
       - 'scripts/compare_installed_skills.py'
@@ -80,6 +86,7 @@ jobs:
           python -m py_compile yichen-content-archive/scripts/*.py
           python -m py_compile yichen-content-archive/tests/*.py
           python -m py_compile yichen-wechat-mp-batch-exporter/scripts/*.py
+          python -m py_compile yichen-wechat-reader/scripts/*.py scripts/sync_wechat_reader.py
           python -m py_compile yichen-asr/scripts/*.py
           python -m py_compile yichen-asr/scripts/backends/*.py
           python -m py_compile yichen-asr/tests/*.py
@@ -111,8 +118,10 @@ jobs:
           python -m unittest discover -s yichen-asr/tests -p 'test_*.py'
           python -m unittest discover -s yichen-bookmarks-export/tests -p 'test_*.py'
 
-      - name: Check the standalone reader matches the tested archive module
-        run: cmp yichen-content-archive/scripts/wechat_known_url.py yichen-wechat-mp-batch-exporter/scripts/_public_articles.py
+      - name: Verify and test the pinned standalone WeChat Reader
+        run: |
+          python -IB scripts/sync_wechat_reader.py
+          python -IB -m unittest discover -s yichen-wechat-reader/tests
 
       - name: Check public article choices
         run: python -m unittest discover -s yichen-wechat-mp-batch-exporter/tests -p 'test_*.py'
@@ -144,6 +153,7 @@ jobs:
               Path('plugins/yichen-grok-consult'),
               Path('yichen-chatgpt'),
               Path('yichen-wechat-mp-batch-exporter'),
+              Path('yichen-wechat-reader'),
               Path('yichen-content-archive'),
               Path('yichen-asr'),
               Path('yichen-bookmarks-export'),
@@ -154,6 +164,8 @@ jobs:
               Path('README.md'),
               Path('README.zh.md'),
               Path('THIRD_PARTY_NOTICES.md'),
+              Path('scripts/sync_wechat_reader.py'),
+              Path('scripts/reader.lock.json'),
               Path('.github/workflows/research-skills.yml'),
               Path('.github/requirements-research-skills.txt'),
           ]

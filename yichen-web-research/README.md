@@ -67,7 +67,7 @@
 | 小红书 | 读取已知笔记的 HTML 和元数据；明确要求时下载笔记图片或视频；写入飞书需要单独的明确请求 |
 | 抖音 | 读取已知视频元数据，或按请求下载视频 |
 | 微博 | 规范化单条内容链接后匿名读取或下载，不枚举账号视频页、热榜、评论或推荐 |
-| 微信公众号 | 用自带的 `wechat_known_url.py` 匿名读取或下载已知公开文章 URL 或 URL 文件（支持图文页，正文图片存到本地）；不支持按账号名搜索、完整历史或最新 N 篇枚举，少量公开链接免费。批量由用户通过 `yichen-wechat-mp-batch-exporter` 了解本地版买断与 SocialBatchAPI 按量付费，API 近期文章不等于完整历史 |
+| 微信公众号 | 用自带的 `wechat_known_url.py` 匿名读取已知公开文章 URL 或 URL 文件。只想读一篇或保存 Markdown 和配图，可安装 [`yichen-wechat-reader`](https://github.com/mcncarl/yichen-wechat-reader)。研究工具不按账号枚举历史。批量需求可[咨询本地归档](https://yichen.ai/products/skills/wechat-archive/)或[查看按量接口](https://socialbatchapi.com/zh/wechat-mp-api)，近期文章列表不保证覆盖全部历史。 |
 | YouTube | 读取视频信息、下载媒体、提取字幕及枚举明确给出的播放列表；不做搜索或浏览频道 |
 | B站 | 读取已知 BV/AV/完整链接，按请求下载；已知播放列表先生成条目清单 |
 | 小宇宙 | 读取或下载已知 episode，按请求经 `yichen-asr` 转写（批量 StepFun 须声明数量上限）；明确播客容器的条目枚举按对应授权规则执行 |
@@ -271,9 +271,10 @@ The family can use capabilities that are not bundled here:
   bundled in `yichen-content-archive`
 - `ffmpeg`, plus optional compatible Step ASR executors or a local Whisper CLI
   for `yichen-asr`; its Doubao executor is bundled
-- `yichen-wechat-mp-batch-exporter` for free public article links, offline
-  history-file analysis and a choice of local purchase or metered SocialBatchAPI
-  for bulk requests. The research coordinator never buys access or spends credits.
+- [`yichen-wechat-reader`](https://github.com/mcncarl/yichen-wechat-reader)
+  for one public article, Markdown and optional images. The collection also keeps
+  [offline history analysis](../yichen-wechat-mp-batch-exporter/references/output-schema.md).
+  The research coordinator never buys access or spends credits.
 
 Missing optional backends reduce coverage; they do not relax authorization
 rules or trigger automatic installation.

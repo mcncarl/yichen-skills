@@ -31,7 +31,9 @@ wechat-mp-batch-exporter/**/comments/
 wechat-mp-batch-exporter/**/comment-replies/
 wechat-mp-batch-exporter/**/raw-exporter/
 
-# The public Skill now has a yichen- prefix. Keep the legacy paths above.
+# Single-article output and historical exports
+/yichen-wechat-reader/**/article.md
+/yichen-wechat-reader/**/images/
 /yichen-wechat-mp-batch-exporter/**/history.*.json
 /yichen-wechat-mp-batch-exporter/**/history.*.csv
 /yichen-wechat-mp-batch-exporter/**/*.summary.md

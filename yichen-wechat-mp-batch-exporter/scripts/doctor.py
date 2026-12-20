@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Check the standalone public package offline, without opening account data."""
+"""Check the offline history and migration tools, without opening account data."""
 import json
 from pathlib import Path
 import sys
@@ -7,7 +7,7 @@ import sys
 
 def main():
     scripts = Path(__file__).resolve().parent
-    missing = [name for name in ("download_urls.py", "_public_articles.py", "analyze_history.py")
+    missing = [name for name in ("download_urls.py", "analyze_history.py")
                if not (scripts / name).is_file()]
     supported = sys.version_info >= (3, 9)
     result = {
@@ -16,7 +16,8 @@ def main():
         "missing_scripts": missing,
         "network_checked": False,
         "paid_services_checked": False,
-        "free": ["read_public_url", "save_public_urls", "analyze_local_history"],
+        "free": ["analyze_local_history"],
+        "single_article_skill": "yichen-wechat-reader",
         "batch_options": ["buyout", "api"],
     }
     if len(sys.argv) > 1:

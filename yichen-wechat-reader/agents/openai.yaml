@@ -1,0 +1,4 @@
+interface:
+  display_name: "WeChat Reader · 公众号单篇阅读"
+  short_description: "Read one public WeChat article or save it as Markdown"
+  default_prompt: "Use $yichen-wechat-reader to read this public WeChat article and summarize its main claims with the source link. Do not save files unless requested."

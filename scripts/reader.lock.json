@@ -1,0 +1,16 @@
+{
+  "repository": "mcncarl/yichen-wechat-reader",
+  "commit": "3d1e4af2574020ded16f042db15ffb07606b7336",
+  "sha256": {
+    "LICENSE": "fd1b5939230920a727bcf990652f7dffe43fc2b9a20474ad2e0e69818b713232",
+    "README.en.md": "c432c95bd33efde4ce175c30d8ed5773a3baea923c04dfd20a31dae4762ceb33",
+    "README.md": "1b2a57bd4913848af77926e74e5fafc135e19222773357050e1b007faff89946",
+    "SKILL.md": "4aec37a1f0ecaa60c12c170cf3af84b2a6a458013f0664669cdf0464444eb41a",
+    "THIRD_PARTY_NOTICES.md": "99eca77d0658c364e2fbf865c775765b2f9c631854916e3d1e36e5e86995c278",
+    "agents/openai.yaml": "4ef55929207be30d3cf66fe1a23ed736d77b5b163d59ccc1016c45ecde96e5d6",
+    "scripts/_article.py": "2b454c7f14ece83b4de755152a0d5a7ee4c6f38c54f90e367053cabc9c54014b",
+    "scripts/read.py": "0820d3444be871cfacfc4dd71623888396260439918ede35433ff4f1a355c950",
+    "tests/test_parser.py": "edaeceb9772e10104e2a6ab456bc9ca0af2b3b6f472f7054d088f666423b4233",
+    "tests/test_reader.py": "d0924cb0f79e6b0f8f465f3dabdbb8b26098620079e1d7a6932c0bd2a49eb438"
+  }
+}

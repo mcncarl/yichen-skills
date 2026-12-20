@@ -34,7 +34,13 @@
 
 ### 公众号文章调研与归档
 
-**少量免费，批量自己选。** 只想看几篇文章，直接把公开链接交给 [`yichen-wechat-mp-batch-exporter`](./yichen-wechat-mp-batch-exporter/README.md)。它也能[离线整理已有历史 JSON](./yichen-wechat-mp-batch-exporter/scripts/analyze_history.py)，分别统计发布批次、文章和原创数。
+**读一篇公众号文章，保存 Markdown 和配图。** 把单篇公开链接交给 [`yichen-wechat-reader` 独立仓库](https://github.com/mcncarl/yichen-wechat-reader)里的阅读器，或使用[合集内的同名 Skill](./yichen-wechat-reader/README.md)。两处任选一个安装即可。个人非商业使用免费，无需登录或 API Key。阅读器不接受链接清单，也不采集整号历史。
+
+```bash
+npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
+```
+
+手上已有历史 JSON 时，仍可[离线统计发布批次、文章和原创数](./yichen-wechat-mp-batch-exporter/README.md#处理已导出的历史清单)。需要按账号整理或接入程序时，可按下面的使用场景选择。
 
 | 批量使用方式 | 适合谁 | 下一步 |
 | --- | --- | --- |

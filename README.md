@@ -34,7 +34,13 @@ For an open-ended question with conflicting sources, choose `yichen-web-research
 
 ### WeChat article research and archiving
 
-**A few public links are free. Choose how to handle bulk work.** Give [`yichen-wechat-mp-batch-exporter`](./yichen-wechat-mp-batch-exporter/README.md) the article URLs to read or save. It can also [analyze existing history JSON offline](./yichen-wechat-mp-batch-exporter/scripts/analyze_history.py), counting publication groups, articles and originals separately.
+**Read one public WeChat article and save Markdown with images.** Install [`yichen-wechat-reader`](https://github.com/mcncarl/yichen-wechat-reader) or use the [same skill in this collection](./yichen-wechat-reader/README.en.md). You only need one copy. Personal, non-commercial use is free. No login or API key is required. The reader accepts one link at a time and does not import lists or enumerate account history.
+
+```bash
+npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
+```
+
+Already have a history JSON file? [Count publication groups, articles and originals offline](./yichen-wechat-mp-batch-exporter/references/output-schema.md). For account archiving or API integration, compare the options below.
 
 | Bulk option | Best for | Next step |
 | --- | --- | --- |

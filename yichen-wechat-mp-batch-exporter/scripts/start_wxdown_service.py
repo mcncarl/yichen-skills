@@ -8,7 +8,7 @@ def main():
         "ok": False,
         "status": "retired",
         "service_started": False,
-        "next_step": "Use download_urls.py for public links or --batch to compare bulk options.",
+        "next_step": "Read one public link with yichen-wechat-reader. Use download_urls.py --batch for options only.",
     }))
     return 2
 
