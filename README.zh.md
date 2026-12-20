@@ -2,7 +2,7 @@
 
 [English](./README.md) | 中文
 
-一个面向内容创作者的技能仓库，帮助你用 Claude Code / Codex 打通“沉淀知识 + X 内容切片 + X 文章草稿上传 + 微信数字资产 + 本地解析”的完整流程。
+一个面向内容创作者的技能仓库，帮助你用 Claude Code / Codex 打通“沉淀知识 + X 文章草稿上传 + 微信数字资产 + 本地解析”的完整流程。
 
 ## 关于作者
 
@@ -31,7 +31,7 @@
 4. 抓取已知抖音链接的对标视频（`yichen-content-archive`）
 5. 抓取已知小红书链接的对标笔记（`yichen-content-archive`）
 6. 用随附的豆包/火山 ASR 后端做字幕和口播粗剪（`yichen-asr`）
-7. 通过 ChatGPT 官网完成可验证调研（`yichen-chatgpt-web-research`）
+7. 用 `yichen-chatgpt` 完成带来源的网页调研、项目设计与代码审查
 8. 安装和维护 Markdown/Obsidian-first 的 Codex 记忆系统（`yichen-agent-memory`）
 9. 批量导出公众号历史文章、原创列表、正文，以及可选阅读量/评论数据（`yichen-wechat-mp-batch-exporter`）
 10. 只读解析并导出本机企业微信 5.x 数据库快照，不操控客户端（`yichen-wecom-local-vault`）
@@ -42,10 +42,7 @@
 15. 在当轮授权闸门后直接执行私人收藏导出（`yichen-bookmarks-export`）
 16. 在 Step、豆包/火山与免费本地 Whisper 之间按保存的引擎偏好路由转写，并避免重复提交（`yichen-asr`）
 17. 通过企业微信官方 CLI 创建授权文档并管理待办、会议和日程，不操控客户端（`yichen-wecom-operations`）
-18. 把一条公开 X Post 或 Thread 链接转成经过验收的 3:4 图片切片与成片，完整嵌入原生视频并在有源音轨时保留原声（`yichen-x-slicer`）
-19. 让 ChatGPT Pro 负责调研、架构和只读审查，Codex 独占本地代码修改和测试（`codex-chatgpt`）
-20. 规划、生成、归一化、物理质检并交付跨 Blender 4.2/5.x、Three.js Web3D 与 Godot/Unity/Unreal 的全流程 3D 世界与资产，支持零 Key CC0 开箱即用与本机私有 Provider 插件热插拔（`yichen-worldforge-3d`）
-21. 纯离线只读解密、合并 WAL、解码 `40800` Protobuf 消息并检索、聚合与导出 macOS 新版 QQ（NTQQ）本地聊天数据库，不操控客户端（`yichen-qq-local-vault`）
+18. 纯离线只读解密、合并 WAL、解码 `40800` Protobuf 消息并检索、聚合与导出 macOS 新版 QQ（NTQQ）本地聊天数据库，不操控客户端（`yichen-qq-local-vault`）
 
 ## 包含的技能
 
@@ -95,25 +92,11 @@ Mac 微信双开——无需第三方工具，一条命令搞定：
 - 只接受笔记/视频详情链接；下载中断时数据只留在 `.part` 文件并以非零退出码结束，metadata 只保存去掉 `xsec_token` 与签名参数的规范链接
 - 小红书 Cookie 必须取得当前任务明确授权，且只发往 `xiaohongshu.com` 主机；可选飞书沉淀也只在用户明确要求时执行
 
-### `yichen-chatgpt-web-research`
-通过用户已登录的 ChatGPT 官网账号执行调研的旧版独立入口：
-- 使用真实 ChatGPT 网页，不走 OpenAI API，也不切到另一个账号
-- 优先使用 Chrome 扩展控制，必要时才用可视化 Computer Use 兜底
-- 等待完整答案和唯一校验标记后再提取
-- 把原始输出和可读报告保存到当前工作区的 `reports/` 目录
-- 公开版已去掉个人路径、Chrome 配置名、cookie、token 和浏览器存储信息
+### `yichen-chatgpt`
 
-隐私边界和工作流见 [yichen-chatgpt-web-research/README.md](./yichen-chatgpt-web-research/README.md)。
+网页调研使用 ChatGPT Pro 搜索并整理带来源的报告，无需项目权限。代码协作可选择方案设计、实现或只读审查。ChatGPT 通过授权的只读连接查看项目，Codex 在本机执行修改和测试。
 
-### 统一入口：`codex-chatgpt`
-运行有边界的 Codex × ChatGPT Review Loop：
-- ChatGPT Pro 负责公网调研、架构、PLAN 和最终 REVIEW
-- Codex 是唯一的本地文件写入者和命令/测试执行者
-- 代码、混合和审查模式需要另行配置 Secure Tunnel 与 7 工具只读 MCP
-- 纯调研不会启动或挂载代码 Tunnel
-- 公开包不含 Runtime Key、Tunnel/App ID、私有 Runtime、浏览器会话、截图或个人绝对路径
-
-这是新的统一调研 + 架构 + 审查入口。旧的 `yichen-chatgpt-web-research` 仍作为历史兼容调研入口保留。安装和外部 Runtime 契约见 [codex-chatgpt/README.md](./yichen-codex-chatgpt/README.md)。
+[查看安装和使用说明](./yichen-chatgpt/README.md)
 
 ### `yichen-agent-memory`
 安装和维护公开版 Agent Memory Vault 系统：
@@ -255,31 +238,6 @@ Mac 微信双开——无需第三方工具，一条命令搞定：
 
 安装、权限边界和本地图片限制见 [yichen-wecom-operations/README.md](./yichen-wecom-operations/README.md)。
 
-### `yichen-x-slicer` — 逸尘 X 切片
-
-把一条公开 X status 链接直接做成可发布素材：
-
-- 默认生成经过验收的 1080×1440 图片组、仅含最终 PNG 的压缩包，以及 H.264 视频
-- 默认使用“落日琥珀版”，并内置 11 套视觉模板
-- 普通 Post 只保留主贴；Thread 只保留经过验证的同作者连续内容；引用贴与无关回复均排除
-- 正文页和图片页保持静止，新增运动只发生在四帧换页转场中；原贴带原生视频时在媒体区域完整播放，不用封面冒充
-- 通过 FxTwitter 匿名读取公开内容，不使用 X 登录态或 Cookie
-- 不生成 TTS、配音、BGM 或音乐；选中原生视频有源音轨时，原声与对应视频页保持同步，无源音轨区间保持静音，全片没有任何源音轨时不生成音频流
-
-可直接运行 `npx skills add mcncarl/yichen-skills --skill yichen-x-slicer` 安装。
-
-### `yichen-worldforge-3d` — 逸尘 WorldForge 3D
-
-面向 Blender 4.2/5.x 影视级 3D 世界、Three.js Web3D 与 Godot/Unity/Unreal 引擎交付的通用、高容错 3D 生产 Skill 套件与纯标准库 Python 内核（`_core3d`）：
-
-- 在单入口 `SKILL.md` 下组织 8 大正交模块（`3d-director`、`3d-world-genesis`、`3d-asset-forge`、`3d-scene-assembly`、`3d-physics-qa`、`3d-target-cinema`、`3d-target-webgame`、`3d-target-engine`），零嵌套 `SKILL.md` 冲突
-- 开局执行零成本硬件、Blender 版本、三档磁盘水位与多源 Provider 体检（`doctor.py`），并强制经过 Gate 0 五维立项锁与镜头屏占比像素预算门禁，严防远景无效消耗付费额度
-- 克隆即可零 Key、零费用开箱跑通 Poly Haven CC0（`api.polyhaven.com`）与离线 Blender 程序化几何兜底；按需支持腾讯云混元 3D 官方 API（内置 1–3 并发队列限流）、Tripo3D、Meshy、Scenario MCP 及本地开源 GPU 端点
-- 支持完全在 Git 仓库之外的本机覆盖层 `~/.config/worldforge-3d/`（`profile.json` + `providers.d/*.py`）自动挂载自定义私有 Provider 插件与外置大容量缓存盘，实现公私彻底解耦
-- 内置 Blender 4.2/5.x 动态兼容垫片、脏父级/游离 `Icosphere`/`QUATERNION` 丢动画修复、基于 `depsgraph` 世界坐标 BVH 的落地与相机清障门禁、GLB 往返校验、C2 运镜平滑度量与双 `fork + setsid` 分块守护渲染
-
-可直接运行 `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d` 安装。完整上手与外部插件规范见 [yichen-worldforge-3d/README.md](./yichen-worldforge-3d/README.md)。
-
 ## 目录结构
 
 ```text
@@ -308,11 +266,7 @@ yichen-skills/
 │  │  └─ wechat_dual_open.py
 │  └─ references/
 │     └─ reliability-and-risks.md
-├─ yichen-chatgpt-web-research/
-│  ├─ SKILL.md
-│  ├─ README.md
-│  └─ agents/
-├─ codex-chatgpt/
+├─ yichen-chatgpt/
 │  ├─ LICENSE
 │  ├─ SKILL.md
 │  ├─ README.md
@@ -386,20 +340,6 @@ yichen-skills/
 │  ├─ agents/
 │  ├─ references/
 │  └─ scripts/
-├─ yichen-x-slicer/
-│  ├─ SKILL.md
-│  ├─ agents/
-│  ├─ assets/
-│  ├─ references/
-│  └─ scripts/
-├─ yichen-worldforge-3d/
-│  ├─ SKILL.md
-│  ├─ README.md
-│  ├─ agents/
-│  ├─ _core3d/
-│  ├─ modules/
-│  ├─ references/
-│  └─ tests/
 ├─ .agents/plugins/
 │  └─ marketplace.json
 ├─ plugins/yichen-grok-consult/
@@ -430,7 +370,7 @@ yichen-skills/
   - 内容归档（抖音）：`pip install playwright requests && python3 -m playwright install chromium`
   - 内容归档（小红书）：`pip install requests`
   - ASR（`yichen-asr`）：豆包后端需要 `pip install requests`、本机 `ffmpeg` / `ffprobe` 和你自己的 TOS bucket；本地 Whisper 需要 `uv tool install mlx-whisper`（或 `openai-whisper`）与 `ffmpeg`；Step 执行器需另行安装
-  - ChatGPT 官网调研：Chrome 已登录 ChatGPT，且当前 Agent 环境支持 Chrome/Computer Use 能力
+  - ChatGPT 网页调研需要已登录的 ChatGPT Pro 会话和获准使用的浏览器环境
   - 公众号批量导出：已知 URL 正文下载只需 Python 3 标准库；历史列表、阅读量和评论需要额外配置 `wechat-article-exporter` / `wxdown-service`
   - 企业微信本地解析：`pycryptodome`；只有明确授权抓取本机 raw key 时才需要 `frida`
   - QQ（NTQQ）本地解析：发现数据集与查询快照仅需 Python 3.9+ 标准库；离线密钥校验与 SQLCipher 4 + WAL 解密需要 `pycryptodome`
@@ -439,8 +379,6 @@ yichen-skills/
   - Web Research 家族：五个家族目录必须一起安装。Unified Search 适配器使用 Python 标准库及可选 `idna`；其他家族成员仍需上文列出的依赖。可选路线需要另行安装其服务/运行时，例如 AnySearch、Firecrawl、知乎 Open Platform CLI 兼容运行时、OpenCLI、Grok 官方 CLI、`xreach`、`gh`、`yt-dlp`、`bili` 或 `ffmpeg`
   - YouTube 统一搜索可使用另行配置的 YouTube Data API 凭据，也可回退到公开 `yt-dlp` 列表；永不下载媒体
   - 微博统一搜索默认从匿名路线开始；文档明确的访问门回退需要 OpenCLI 和已登录的现有 Chrome 会话
-  - 逸尘 X 切片：Node.js 18+、Playwright、本机 Chrome、`ffmpeg` 和 `ffprobe`
-  - 逸尘 WorldForge 3D：`_core3d` 与离线 QA 仅需 Python 3.9+ 标准库；真机归一化、物理门禁与影视/引擎导出需要 Blender 4.2+ / 5.x；视频封装与 Web3D 压包可选 `ffmpeg` 与 `gltf-transform`
 
 ## 安装方式
 
@@ -454,8 +392,7 @@ yichen-skills/
 - `yichen-x-article-draft-uploader`
 - `yichen-wechat-local-vault`
 - `yichen-mac-wechat-dual-open`
-- `yichen-chatgpt-web-research`
-- `codex-chatgpt`
+- `yichen-chatgpt`
 - `yichen-agent-memory`
 - `yichen-wechat-mp-batch-exporter`
 - `yichen-wecom-local-vault`
@@ -466,8 +403,6 @@ yichen-skills/
 - `yichen-bookmarks-export`
 - `yichen-asr`
 - `yichen-wecom-operations`
-- `yichen-x-slicer`
-- `yichen-worldforge-3d`
 
 `yichen-grok-consult` 是 Codex 插件，不是只复制目录即可工作的普通 Skill。请通过本仓库的 marketplace 安装：
 
@@ -508,18 +443,11 @@ codex plugin add yichen-grok-consult@yichen-skills
 2. 用 `yichen-content-archive` 保存已知抖音或小红书对标素材
 3. 用 `yichen-asr` 做转写、字幕或口播粗剪
 
-### F）启用 `yichen-chatgpt-web-research`
+### F）启用 `yichen-chatgpt`
 
-1. 确认 Chrome 已登录目标 ChatGPT 账号
-2. 如果任务要求 Pro 路线，保持可见页面能确认账号或模型状态
-3. 直接提出官网调研任务，例如：“用 ChatGPT 官网调研 Anthropic，并保存 Markdown 报告”
-4. Skill 会等待完整答案、校验标记，并保存原始版和可读版报告
-
-### F2）启用 `codex-chatgpt`
-
-1. 运行 `npx skills add mcncarl/yichen-skills --skill codex-chatgpt` 安装
+1. 运行 `npx skills add mcncarl/yichen-skills --skill yichen-chatgpt` 安装
 2. 纯调研需要 ChatGPT 官网中可见的 Chat/聊天与 `Pro` 路线
-3. 代码、混合或审查模式需要按 [codex-chatgpt/references/setup.md](./yichen-codex-chatgpt/references/setup.md) 配置私有 App 和兼容只读 Runtime
+3. 代码、混合或审查模式需要按 [yichen-chatgpt/references/setup.md](./yichen-chatgpt/references/setup.md) 配置私有 App 和兼容只读 Runtime
 4. 已填写的本地配置和全部证据必须保存在源代码仓库之外
 
 ### G）启用 `yichen-agent-memory`
@@ -584,13 +512,6 @@ npx skills add mcncarl/yichen-skills --skill yichen-asr
 5. 多阶段任务从 `$yichen-web-research` 开始；纯搜索、已知链接归档、收藏导出或本地 ASR 可直接调用对应子 Skill
 6. 启用付费或账号会话路线前，先阅读上方查询/数据流表和 [yichen-web-research/README.md](./yichen-web-research/README.md)
 
-### M）启用 `yichen-worldforge-3d`
-
-1. 运行 `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d` 安装
-2. 运行零费用体检：`python3 yichen-worldforge-3d/modules/3d-director/scripts/doctor.py --live`
-3. 从 `$yichen-worldforge-3d` 启动，锁定 Gate 0 五维规格，直接零 Key 使用 Poly Haven CC0 与 Blender 程序化兜底（或按需配置官方 API Key / 在 `~/.config/worldforge-3d/` 挂载个人私有 Provider 插件）
-4. 运行 `python3 -m unittest discover -s yichen-worldforge-3d/tests -p "test_*.py" -v` 验证离线内核、真 Blender 活体链路与隐私合规门禁
-
 ## 支持这个项目
 
 如果这些 Skills 对你有帮助，可以通过下面的微信赞赏码自愿请我喝杯咖啡。
@@ -623,12 +544,11 @@ python3 ~/.agents/skills/x-article-draft-uploader/scripts/export_x_cookies_from_
 - 公众号 exporter auth-key、凭证文件、扫码登录秘密、捕获 cookies 和下载的文章归档必须只保存在本地
 - `yichen-grok-consult` 不包含固定代理或凭证；但查询和结果仍会发送给 xAI，并保存在隔离的本机会话目录
 - Web Research 家族不包含个人绝对路径、App ID、Token、固定钥匙串项或私人代理值；账号路线仍必须显式启用
-- `codex-chatgpt` 只公开编排协议；私有 MCP Runtime、Runtime Key、Tunnel/App 标识、浏览器会话、截图和已填写本地配置均不分发
+- `yichen-chatgpt` 只公开编排协议；私有 MCP Runtime、Runtime Key、Tunnel/App 标识、浏览器会话、截图和已填写本地配置均不分发
 - Unified Search 只会按上方数据流表，把查询发送给当前路由选中的第三方后端。本地签名材料、浏览器 Cookie 值和第三方凭据不包含在仓库文件或标准候选输出中
 - 微博匿名访客会话只存在于适配器内存。使用文档明确的 OpenCLI 回退时，由 OpenCLI 管理浏览器会话，适配器不接受也不打印 Cookie 值
 - Firecrawl Scrape 设置 `storeInCache=false`；Map 不作缓存控制声明，两者都不得被解读或宣传为零数据保留承诺
 - `yichen-wecom-operations` 不包含 Bot ID、Secret、内部用户/资源 ID、回执、源文档或客户数据；权限范围由当前企业动态决定
-- `yichen-worldforge-3d` 仅内置通用 Provider 适配器，不含任何个人绝对路径、盘符、私人聚合工具或 API Key；个人私有 Provider 插件与外置存储路径严格保存在 Git 之外的 `~/.config/worldforge-3d/`
 - `yichen-qq-local-vault` 纯离线运行（零子进程调用、零网络请求），不打包任何密钥、数据库或票据提取工具，默认脱敏账号标识，快照与导出文件统一强制 `0600` 私密权限
 
 如果你曾在公开仓库暴露过 Cookie，请立即轮换。

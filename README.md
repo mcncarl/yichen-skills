@@ -2,7 +2,7 @@
 
 English | [中文](./README.zh.md)
 
-A skill collection for creators who want to streamline writing, X content slicing, X Articles draft publishing, WeChat digital-asset capture, and local workflows with Claude Code and Codex.
+A skill collection for creators who want to streamline writing, X Articles draft publishing, WeChat digital-asset capture, and local workflows with Claude Code and Codex.
 
 ## Maintainer
 
@@ -31,7 +31,7 @@ Join **TradeWinds**, Yichen’s paid community, to unlock commercial authorizati
 4. Fetch benchmark videos from known Douyin links (`yichen-content-archive`)
 5. Fetch benchmark posts from known Xiaohongshu links (`yichen-content-archive`)
 6. Caption and rough-cut talking-head videos with the bundled Doubao/Volcengine ASR backend (`yichen-asr`)
-7. Run verified research through the official ChatGPT web page (`yichen-chatgpt-web-research`)
+7. Use `yichen-chatgpt` for cited web research, project planning, and code review
 8. Install and maintain a Markdown/Obsidian-first Agent Memory Vault system (`yichen-agent-memory`)
 9. Batch-export WeChat Official Account article history, original-article lists, bodies, and optional read/comment metrics (`yichen-wechat-mp-batch-exporter`)
 10. Read and export local WeCom/企业微信 5.x database snapshots without controlling the app (`yichen-wecom-local-vault`)
@@ -42,10 +42,7 @@ Join **TradeWinds**, Yichen’s paid community, to unlock commercial authorizati
 15. Export private bookmarks directly behind current-task authorization (`yichen-bookmarks-export`)
 16. Route transcription among Step, Doubao/Volcengine, and free local Whisper with a saved engine preference and no duplicate submissions (`yichen-asr`)
 17. Create authorized WeCom documents and manage todos, meetings, and schedules through the official CLI without controlling the desktop app (`yichen-wecom-operations`)
-18. Turn one public X Post or Thread URL into verified 3:4 image slices and a finished video that embeds complete native video visuals and preserves their original audio when present (`yichen-x-slicer`)
-19. Orchestrate ChatGPT Pro research, architecture, and read-only project review while Codex alone edits and tests (`codex-chatgpt`)
-20. Plan, generate, normalize, physics-verify, and deliver end-to-end 3D worlds and assets across Blender 4.2/5.x, Three.js Web3D, and Godot/Unity/Unreal with zero-key CC0 out-of-the-box support and extensible local provider plugins (`yichen-worldforge-3d`)
-21. Offline read-only decryption, WAL merge, `40800` Protobuf decoding, search, digest bundling, and export for macOS QQ (NTQQ architecture) local databases without controlling the app (`yichen-qq-local-vault`)
+18. Offline read-only decryption, WAL merge, `40800` Protobuf decoding, search, digest bundling, and export for macOS QQ (NTQQ architecture) local databases without controlling the app (`yichen-qq-local-vault`)
 
 ## Included Skills
 
@@ -95,25 +92,11 @@ The former standalone Douyin and Xiaohongshu fetchers now have one source of tru
 - Only note/video detail links are accepted; interrupted downloads stay under a `.part` name and exit non-zero, and metadata keeps canonical links without `xsec_token` or signed media parameters
 - Xiaohongshu cookies require explicit current-task authorization, are sent only to `xiaohongshu.com` hosts, and optional Feishu deposition remains opt-in
 
-### `yichen-chatgpt-web-research`
-Legacy research-only entry for the user's already signed-in official ChatGPT website account:
-- Uses the real ChatGPT web page, not the OpenAI API or a separate account
-- Prefers Chrome extension control and falls back to visible Computer Use only when necessary
-- Waits for a full answer with a unique marker before extracting
-- Saves raw and readable Markdown reports under the current workspace's `reports/` directory
-- Keeps profile names, local paths, cookies, tokens, and browser storage out of the public skill
+### `yichen-chatgpt`
 
-See [yichen-chatgpt-web-research/README.md](./yichen-chatgpt-web-research/README.md) for privacy notes and workflow details.
+Use ChatGPT Pro for cited web research without project access. For code collaboration, ChatGPT can plan or review a project through an authorized read-only connection. Codex edits and runs tests locally.
 
-### Unified entry: `codex-chatgpt`
-Run a bounded Codex × ChatGPT Review Loop:
-- ChatGPT Pro performs public-web research, architecture, PLAN, and final REVIEW
-- Codex is the only local file writer and command/test executor
-- Code, hybrid, and review modes require a separately configured Secure Tunnel and seven-tool read-only MCP
-- Pure research never starts or attaches the code Tunnel
-- The public package contains no Runtime Key, Tunnel/App ID, private runtime, browser session, screenshot, or personal absolute path
-
-This is the unified research + architecture + review entry. The older `yichen-chatgpt-web-research` directory remains available as a legacy research-only workflow. See [codex-chatgpt/README.md](./yichen-codex-chatgpt/README.md) for installation and the external runtime contract.
+[Installation and examples](./yichen-chatgpt/README.md)
 
 ### `yichen-agent-memory`
 Install and maintain the public Agent Memory Vault system:
@@ -255,31 +238,6 @@ Owner-authorized WeCom cloud operations through the official `@wecom/cli`:
 
 See [yichen-wecom-operations/README.md](./yichen-wecom-operations/README.md) for installation, permission boundaries, and the local-image limitation.
 
-### `yichen-x-slicer` — Yichen X Slicer
-
-Turn one public X status URL into finished social assets:
-
-- Generates a verified 1080×1440 image sequence, a PNG-only ZIP, and an H.264 video by default
-- Uses the bundled Sunset Amber template by default and includes 11 visual templates
-- Keeps only the focal Post or verified same-author Thread; quoted content and unrelated replies are excluded
-- Keeps text and photo holds static, limits added motion to four-frame page transitions, and plays every selected native video in full inside its media stage instead of freezing its poster
-- Reads public data anonymously through FxTwitter and never uses X login state or cookies
-- Never generates TTS, voice-over, BGM, or music; selected native-video audio stays aligned to its matching page, while source-silent intervals remain silent and all-source-silent runs contain no audio stream
-
-Install this Skill directly with `npx skills add mcncarl/yichen-skills --skill yichen-x-slicer`.
-
-### `yichen-worldforge-3d` — Yichen WorldForge 3D
-
-Universal, fault-tolerant 3D production suite and pure-stdlib Python kernel (`_core3d`) for AI coding agents across Blender 4.2/5.x, Three.js Web3D, and Godot/Unity/Unreal:
-
-- Organizes 8 modular workflows (`3d-director`, `3d-world-genesis`, `3d-asset-forge`, `3d-scene-assembly`, `3d-physics-qa`, `3d-target-cinema`, `3d-target-webgame`, `3d-target-engine`) behind one single-entry `SKILL.md` with zero nested `SKILL.md` conflicts
-- Starts with a zero-cost hardware, Blender version, 3-tier disk watermark, and provider doctor (`doctor.py`) plus a 5-dimension Gate 0 contract and screen-space pixel budget lock before any paid spend
-- Works out of the box at `$0` with zero API keys using Poly Haven CC0 (`api.polyhaven.com`) and offline Blender procedural fallback, while supporting official BYOK/Web-handoff providers (Tencent Cloud Hunyuan 3D with strict 1–3 concurrency caps, Tripo3D, Meshy, Scenario MCP, self-hosted local GPU endpoints)
-- Supports automatic external drop-in provider plugins and machine storage routing outside Git in `~/.config/worldforge-3d/` (`profile.json` + `providers.d/*.py`)
-- Enforces fail-closed Blender 4.2/5.x normalization (`rotation_mode='XYZ'`, dirty-parent detach, stray `Icosphere` cleanup, anti-plastic roughness clamp), evaluated `depsgraph` world BVH grounding/camera clearance, GLB round-trip checks, C2 camera smoothness metrics, and double-fork `setsid` chunked render supervision
-
-Install this Skill directly with `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d`. See [yichen-worldforge-3d/README.md](./yichen-worldforge-3d/README.md) for quickstart and external plugin setup.
-
 ## Project Structure
 
 ```text
@@ -308,11 +266,7 @@ yichen-skills/
 │  │  └─ wechat_dual_open.py
 │  └─ references/
 │     └─ reliability-and-risks.md
-├─ yichen-chatgpt-web-research/
-│  ├─ SKILL.md
-│  ├─ README.md
-│  └─ agents/
-├─ codex-chatgpt/
+├─ yichen-chatgpt/
 │  ├─ LICENSE
 │  ├─ SKILL.md
 │  ├─ README.md
@@ -386,20 +340,6 @@ yichen-skills/
 │  ├─ agents/
 │  ├─ references/
 │  └─ scripts/
-├─ yichen-x-slicer/
-│  ├─ SKILL.md
-│  ├─ agents/
-│  ├─ assets/
-│  ├─ references/
-│  └─ scripts/
-├─ yichen-worldforge-3d/
-│  ├─ SKILL.md
-│  ├─ README.md
-│  ├─ agents/
-│  ├─ _core3d/
-│  ├─ modules/
-│  ├─ references/
-│  └─ tests/
 ├─ .agents/plugins/
 │  └─ marketplace.json
 ├─ plugins/yichen-grok-consult/
@@ -430,7 +370,7 @@ yichen-skills/
   - Content archive (Douyin): `pip install playwright requests && python3 -m playwright install chromium`
   - Content archive (Xiaohongshu): `pip install requests`
   - ASR (`yichen-asr`): the Doubao backend needs `pip install requests`, local `ffmpeg` / `ffprobe`, and your own TOS bucket; local Whisper needs `uv tool install mlx-whisper` (or `openai-whisper`) plus `ffmpeg`; Step executors are installed separately
-  - ChatGPT Web research: Chrome signed in to ChatGPT, plus Chrome/Computer Use capability in your agent environment
+  - ChatGPT web research requires a signed-in ChatGPT Pro session and an authorized browser.
   - WeChat MP batch export: Python 3 standard library for known URL downloads; `wechat-article-exporter` / `wxdown-service` only for account history, metrics, and comments
   - WeCom local vault: `pycryptodome`; `frida` only for explicitly authorized raw-key capture
   - QQ (NTQQ) local vault: Python 3.9+ standard library for discovery and snapshot queries; `pycryptodome` for offline key verification and SQLCipher 4 + WAL decryption
@@ -439,8 +379,6 @@ yichen-skills/
   - Web research family: install all five family directories together. Unified Search adapters use Python's standard library plus optional `idna`; the other family members retain the dependencies listed above. Optional routes require their separately installed service/runtime, such as AnySearch, Firecrawl, a Zhihu Open Platform CLI-compatible runtime, OpenCLI, the official Grok CLI, `xreach`, `gh`, `yt-dlp`, `bili`, or `ffmpeg`
   - Unified YouTube search can use a separately configured YouTube Data API credential or fall back to public `yt-dlp` listing; it never downloads media
   - Unified Weibo search starts anonymously; its documented access-gate fallback requires OpenCLI and an existing signed-in Chrome session
-  - Yichen X Slicer: Node.js 18+, Playwright, local Chrome, `ffmpeg`, and `ffprobe`
-  - Yichen WorldForge 3D: Python 3.9+ standard library for `_core3d` and offline QA; Blender 4.2+ / 5.x for live 3D normalization, physics QA, and cinema/engine exports; optional `ffmpeg` and `gltf-transform` for video/Web3D packaging
 
 ## Installation
 
@@ -454,8 +392,7 @@ Keep directory names unchanged:
 - `yichen-x-article-draft-uploader`
 - `yichen-wechat-local-vault`
 - `yichen-mac-wechat-dual-open`
-- `yichen-chatgpt-web-research`
-- `codex-chatgpt`
+- `yichen-chatgpt`
 - `yichen-agent-memory`
 - `yichen-wechat-mp-batch-exporter`
 - `yichen-wecom-local-vault`
@@ -466,8 +403,6 @@ Keep directory names unchanged:
 - `yichen-bookmarks-export`
 - `yichen-asr`
 - `yichen-wecom-operations`
-- `yichen-x-slicer`
-- `yichen-worldforge-3d`
 
 `yichen-grok-consult` is a Codex plugin rather than a standalone copied skill. Install it through this repository's marketplace:
 
@@ -508,18 +443,11 @@ codex plugin add yichen-grok-consult@yichen-skills
 2. Use `yichen-content-archive` to save known Douyin or Xiaohongshu benchmark media locally
 3. Use `yichen-asr` to transcribe, caption, or rough-cut recorded talking-head videos
 
-### F) Enable `yichen-chatgpt-web-research`
+### F) Enable `yichen-chatgpt`
 
-1. Make sure Chrome is already signed in to the intended ChatGPT account
-2. Keep the ChatGPT tab or profile visible when a Pro route must be confirmed
-3. Ask for official-site research, for example: "Use ChatGPT Web to research Anthropic and save a Markdown report"
-4. The skill waits for a complete answer, verifies the marker, and saves raw/readable Markdown reports
-
-### F2) Enable `codex-chatgpt`
-
-1. Install it with `npx skills add mcncarl/yichen-skills --skill codex-chatgpt`
+1. Install it with `npx skills add mcncarl/yichen-skills --skill yichen-chatgpt`
 2. For pure research, verify that the official ChatGPT website exposes Chat mode and a visible `Pro` route
-3. For code, hybrid, or review, configure the private App and compatible read-only runtime described in [codex-chatgpt/references/setup.md](./yichen-codex-chatgpt/references/setup.md)
+3. For code, hybrid, or review, configure the private App and compatible read-only runtime described in [yichen-chatgpt/references/setup.md](./yichen-chatgpt/references/setup.md)
 4. Keep the populated local configuration and all evidence outside source repositories
 
 ### G) Enable `yichen-agent-memory`
@@ -584,13 +512,6 @@ npx skills add mcncarl/yichen-skills --skill yichen-asr
 5. Start with `$yichen-web-research` for multi-stage work, or call a child directly for search-only, known-link archive, bookmark export, or local ASR
 6. Review the query/data-flow table above and [yichen-web-research/README.md](./yichen-web-research/README.md) before enabling a paid or account-session route
 
-### M) Enable `yichen-worldforge-3d`
-
-1. Install with `npx skills add mcncarl/yichen-skills --skill yichen-worldforge-3d`
-2. Run the zero-cost doctor: `python3 yichen-worldforge-3d/modules/3d-director/scripts/doctor.py --live`
-3. Start with `$yichen-worldforge-3d`, lock the Gate 0 5-dimension contract, and use free Poly Haven CC0 + Blender Procedural out of the box (or configure optional official API keys / private local plugins under `~/.config/worldforge-3d/`)
-4. Run `python3 -m unittest discover -s yichen-worldforge-3d/tests -p "test_*.py" -v` to verify offline core, live Blender E2E (when Blender is installed), and hygiene gates
-
 ## Support This Project
 
 If these Skills are useful to you, you can voluntarily buy me a coffee through
@@ -625,12 +546,11 @@ The canonical directory is mode `0700` and the file is mode `0600`. The file rem
 - WeChat exporter auth-keys, credential files, QR secrets, captured cookies, and downloaded article archives must stay local and private
 - `yichen-grok-consult` contains no fixed proxy or credentials; Grok queries and results are still sent to xAI and retained in an isolated local session directory
 - The Web Research family contains no personal absolute paths, App IDs, tokens, fixed Keychain items, or private proxy values; account-backed routes remain opt-in
-- `codex-chatgpt` contains only the orchestration protocol; its private MCP runtime, Runtime Key, Tunnel/App identifiers, browser session, screenshots, and populated local configuration are not distributed
+- `yichen-chatgpt` contains only the orchestration protocol; its private MCP runtime, Runtime Key, Tunnel/App identifiers, browser session, screenshots, and populated local configuration are not distributed
 - Unified Search sends each query only to the third-party backend selected for that route, as described in the data-flow table. Local signing material, browser-cookie values, and third-party credentials are not included in repository files or normalized candidate output
 - The anonymous Weibo visitor session exists only in adapter memory. When the documented OpenCLI fallback is used, OpenCLI manages the browser session and the adapter does not accept or print Cookie values
 - Firecrawl Scrape sets `storeInCache=false`; Map makes no cache-control claim, and neither setting may be interpreted or advertised as a zero-data-retention guarantee
 - `yichen-wecom-operations` contains no Bot ID, Secret, internal user/resource ID, receipt, source document, or customer data; authorization remains tenant-specific
-- `yichen-worldforge-3d` contains only universal built-in provider adapters and zero personal paths, drive labels, private aggregators, or API keys; optional user-specific provider plugins and storage roots live strictly outside Git in `~/.config/worldforge-3d/`
 - `yichen-qq-local-vault` operates strictly offline with zero subprocesses or network calls, never bundles keys, databases, or ticket extractors, masks account identifiers by default, and writes snapshots and exports with `0600` permissions
 
 If you ever exposed real cookies in a public repo, rotate them immediately.

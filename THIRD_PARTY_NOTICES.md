@@ -155,17 +155,7 @@ This repository references and adapts ideas/workflows from external projects.
   - Users must identify the runtime's distributor and check its applicable license, service terms, redistribution rights, and version-specific notices before installation or use.
   - This repository's license and this notice are not a license grant for the external CLI.
 
-## 13) Poly Haven CC0 REST API & Optional External 3D Services (`yichen-worldforge-3d`)
-
-- Dependency type: public CC0 REST API (`https://api.polyhaven.com`) and optional user-configured external 3D generation APIs/CLIs (Tencent Cloud Hunyuan 3D, Tripo3D, Meshy, Scenario MCP, self-hosted local OSS endpoints), plus architectural workflow inspirations from public MIT-licensed 3D agent skill ecosystems (`scenario-labs/skills`, `EL4CTEO/blender-skills`, `CloudAI-X/threejs-skills`).
-- What is included:
-  - `yichen-worldforge-3d` is independently implemented from scratch in pure Python standard library and Blender `bpy`.
-  - No upstream third-party source code, GPL-licensed code, paid credentials, private aggregator plugins, or downloaded CC0 asset binaries are vendored in this repository.
-- Provenance, license, and terms:
-  - Assets fetched at runtime from Poly Haven are governed by Poly Haven's CC0 1.0 Public Domain dedication.
-  - Optional external 3D generation APIs/CLIs remain subject to their respective providers' service terms, pricing, and rate limits.
-
-## 14) utelle/SQLite3MultipleCiphers
+## 13) utelle/SQLite3MultipleCiphers
 
 - Upstream: https://github.com/utelle/SQLite3MultipleCiphers
 - Pinned commit: `7a7f16a5270e0157db43c8c3cfcf6088e11f72b1`
@@ -180,7 +170,7 @@ This repository references and adapts ideas/workflows from external projects.
 - The third-party-derived KDF retains the upstream MIT notice; surrounding
   project licensing is unchanged.
 
-## 15) Offline SQLCipher 4 & Protobuf Reader (`yichen-qq-local-vault`)
+## 14) Offline SQLCipher 4 & Protobuf Reader (`yichen-qq-local-vault`)
 
 - Dependency type: optional user-installed Python runtime package `pycryptodome` (BSD-2-Clause / Public Domain) for AES-256-CBC decryption.
 - What is included:

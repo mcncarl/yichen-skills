@@ -1,0 +1,4 @@
+interface:
+  display_name: "ChatGPT Research & Code Collaboration"
+  short_description: "ChatGPT 网页调研与代码协作，支持方案设计、代码审查和 Codex 本地实现"
+  default_prompt: "Use $yichen-chatgpt with ChatGPT Pro to research my question or collaborate with Codex on my project. Keep web research separate from project access."
