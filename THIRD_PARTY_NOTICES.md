@@ -99,24 +99,13 @@ This repository references and adapts ideas/workflows from external projects.
   - The public Skill can use an optional external helper exposing `doc +doc_upload_image` when the user explicitly configures `WECOM_UPLOAD_HELPER`.
   - That helper capability comes from a local, unpublished extension and is not distributed by this repository or represented as an official upstream feature.
 
-## 10) KKKKhazix/khazix-skills (`hv-analysis`)
+## 10) KKKKhazix/khazix-skills (`aihot`)
 
 - Upstream: https://github.com/KKKKhazix/khazix-skills
-- Upstream component: https://github.com/KKKKhazix/khazix-skills/tree/7a5c4934be4106ac740ffdb95280bb81b3f4b83c/hv-analysis
 - Author: 数字生命卡兹克
-- Upstream commit: `7a5c4934be4106ac740ffdb95280bb81b3f4b83c`
 - License: MIT
 - Local copy of license: `licenses/KKKKhazix-khazix-skills-LICENSE.txt`
-- Usage in this repo (`yichen-web-research`):
-  - The horizontal-and-vertical research mode is based on, inspired by, and extends the upstream `hv-analysis` Skill.
-  - It adopts the core idea of combining longitudinal development with a cross-sectional current-state comparison for entities and industries.
-- Local extensions:
-  - A canonical research brief and plan, bounded workstreams and localized query groups, claim-source ledgers, source-independence and temporal rules, scope and contradiction gates, retained-gap disclosure, cross-axis evidence chains, and bounded scenarios.
-  - Explicit routing boundaries between public search, original-source verification, optional archive, private bookmark export, and ASR.
-- What is included:
-  - The protocol and implementation in this repository have been adapted for this Skill family and are not represented as an official upstream release.
-  - The upstream copyright and complete MIT license text are preserved in the local license copy above.
-- Additional component (`aihot`):
+- Usage in this repo (`aihot`):
   - `yichen-unified-search/references/aihot-output-format.md` is copied from the upstream `aihot` Skill's `references/output-format.md` (also distributed by AI HOT, aihot.virxact.com) with only a source note added; it is redistributed under the same MIT License.
   - `yichen-unified-search/scripts/aihot_search.py` independently implements the public AI HOT API calls and includes no upstream code.
 
@@ -178,7 +167,6 @@ This repository references and adapts ideas/workflows from external projects.
 - The broader skill packaging conventions reference public Claude skill community practices, including JimLiu/baoyu-skills.
 - `yichen-grok-consult` references the public isolation pattern from `sudoHG/codex-grok-search`, but includes an independently implemented MCP server and deterministic verification layer.
 - `yichen-bookmarks-export` calls Field Theory as an optional external runtime; Field Theory remains under its upstream MIT License, while this repository's independently implemented adapter remains under this repository's license.
-- The horizontal-and-vertical research mode in `yichen-web-research` is based on, inspired by, and extends KKKKhazix/khazix-skills `hv-analysis`; the upstream author, pinned commit, and MIT license are preserved above.
 - The AI HOT Chinese briefing format in `yichen-unified-search` is copied from the `aihot` Skill in KKKKhazix/khazix-skills; the MIT license is preserved above.
 - `yichen-content-archive/scripts/wechat_known_url.py` reads public WeChat article pages directly. Its explicit, off-by-default `--relay-fallback` targets the public down.mptext.top endpoint associated with `wechat-article-exporter`, which its operator shut down on 2026-10-31; no upstream code is included.
 - The YouTube search/filter implementation in `yichen-unified-search` is derived in part from `joeseesun/yt-search-download`; Joe Sun's copyright and the complete MIT license text are preserved above and in the local license copy.

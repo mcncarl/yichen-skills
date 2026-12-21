@@ -9,6 +9,9 @@ description: 统一编排关键词驱动的公共网页、AI 最新动态（含�
 
 ## 固定边界
 
+- 单阶段搜索无论涉及一个还是多个平台，都由本 Skill 直接处理。搜索完成本身绝不转移归档授权。仅在用户明确要求归档且范围已限定时，才将确认的目标交给内容归档。
+- 站点 Map 需要明确公开站点路径、页数和深度，结果仅供筛选。离线体检不授权登录、读取私有数据或使用付费额度。
+
 - 只处理当轮目标所需的公开内容。不发帖、评论、点赞、关注、私信或改变账号状态；不读取、同步或搜索私人收藏、书签、个人 Feed、群组、通知、私信、草稿或后台。
 - 绝对不得操控微信桌面或移动端 UI。公众号只走匿名公共搜索。
 - 不下载媒体、不归档、不建长期数据库、不运行定时监控。用户给出已知 URL、URL 文件或要求读取/下载/归档已确认候选时，交给 `$yichen-content-archive`，传递动作、范围和输出位置；用户当轮已明确授权且范围未变时不重复询问，搜索候选只有经用户当轮点名才算已确认；搜索不授予下载、私域、登录态或费用权限。
@@ -45,7 +48,7 @@ python3 "${SKILL_DIR}/scripts/route_search.py" \
 
 ## 执行与核验
 
-1. 根据路由读取 [references/routes.md](references/routes.md) 中对应后端的参数与限制；不要默认加载全部平台细节。X、多后端或登录态路线先运行 `${YICHEN_SKILLS_ROOT}/yichen-web-research/scripts/doctor_yichen.py`；OpenCLI 路线再运行 `opencli doctor`。命令存在不等于可用；体检不实测站点搜索，不回调总路由 Skill。
+1. 根据路由读取 [references/routes.md](references/routes.md) 中对应后端的参数与限制；不要默认加载全部平台细节。X、多后端或登录态路线先运行 `python3 "${SKILL_DIR}/scripts/doctor_yichen.py"`；OpenCLI 路线再运行 `opencli doctor`。命令存在不等于可用；体检不实测站点搜索。详见[离线体检说明](references/backend-readiness.md)。
 2. 只执行计划中的后端。AnySearch 使用 `anysearch_adapter.py`（读取现有 runtime.conf），AI HOT 使用 `aihot_search.py`，知乎使用 `zhihu_adapter.py search|hot`，微博使用 `weibo_adapter.py search --session-mode auto`，YouTube 使用 `youtube_search.py`；不复制 CLI、硬编码代理或 Key。
 3. AI HOT、AnySearch、显式 Firecrawl 不可用时报告错误，只有用户同意后才改换公共网页后端。AnySearch 适配器先按状态码分类：429 或“每秒/每分钟”额度措辞记 `rate_limited`，不带余额措辞的 402 记 `access_unavailable`，上游参数错误记 `invalid_input`，只有明确的额度/余额耗尽措辞才记 `quota_exhausted`；任何分类都不会自动改换后端。已有明确登录态例外见下一节；不要扩大例外。
 4. 按 [candidate-schema.md](references/candidate-schema.md) 交接候选、routes、coverage、errors。非空原始结果无法解析必须记为错误；保留真实后端、原始 URL、时间限制和登录态。AI HOT 异常条目计入 rejected_count，全部异常为 failed，部分异常为 partial，不能冒充成功零结果。

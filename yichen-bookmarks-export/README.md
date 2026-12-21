@@ -20,7 +20,7 @@ The X route calls [afar1/fieldtheory-cli](https://github.com/afar1/fieldtheory-c
 
 ## Installation
 
-Install the Web Research family together, or copy this directory into a Skill path supported by your host:
+Copy this directory into a Skill path supported by your host:
 
 - `~/.agents/skills/yichen-bookmarks-export/`
 - `~/.claude/skills/yichen-bookmarks-export/`
@@ -34,5 +34,4 @@ From the repository root:
 
 ```bash
 python3 yichen-bookmarks-export/tests/test_skill_contract.py
-python3 yichen-web-research/scripts/validate_family.py
 ```

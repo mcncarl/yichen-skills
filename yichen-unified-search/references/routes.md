@@ -2,10 +2,10 @@
 
 只在需要执行具体平台搜索时读取本文件。命令均为只读搜索；不要附带下载、收藏、评论、发布或归档步骤。
 
-平台适配器的总安全规则以 `${YICHEN_SKILLS_ROOT:-$HOME/.agents/skills}/yichen-web-research/SKILL.md` 为事实源；具体搜索边界以本 Skill 为准。多后端或登录态任务先运行：
+按[统一搜索](../SKILL.md)和[访问与凭证边界](access-boundaries.md)执行。X、多后端或登录态任务先做[离线体检](backend-readiness.md)。将 `SKILL_DIR` 设为本 Skill 的安装目录。
 
 ```bash
-python3 "${YICHEN_SKILLS_ROOT:-$HOME/.agents/skills}/yichen-web-research/scripts/doctor_yichen.py"
+python3 "${SKILL_DIR}/scripts/doctor_yichen.py"
 opencli doctor  # 仅 OpenCLI 路线需要
 ```
 

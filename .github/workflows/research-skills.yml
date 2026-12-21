@@ -4,7 +4,6 @@ name: Research skills contracts
 'on':
   push:
     paths:
-      - 'yichen-web-research/**'
       - 'yichen-unified-search/**'
       - 'yichen-content-archive/**'
       - 'yichen-bookmarks-export/**'
@@ -27,7 +26,6 @@ name: Research skills contracts
       - '.github/requirements-research-skills.txt'
   pull_request:
     paths:
-      - 'yichen-web-research/**'
       - 'yichen-unified-search/**'
       - 'yichen-content-archive/**'
       - 'yichen-bookmarks-export/**'
@@ -81,8 +79,6 @@ jobs:
         run: |
           python -m py_compile yichen-unified-search/scripts/*.py
           python -m py_compile yichen-unified-search/tests/*.py
-          python -m py_compile yichen-web-research/scripts/*.py
-          python -m py_compile yichen-web-research/tests/*.py
           python -m py_compile yichen-content-archive/scripts/*.py
           python -m py_compile yichen-content-archive/tests/*.py
           python -m py_compile yichen-wechat-mp-batch-exporter/scripts/*.py
@@ -95,12 +91,6 @@ jobs:
         run: |
           python -m unittest discover \
             -s yichen-unified-search/tests \
-            -p 'test_*.py'
-
-      - name: Run web-research contracts
-        run: |
-          python -m unittest discover \
-            -s yichen-web-research/tests \
             -p 'test_*.py'
 
       - name: Run archive and no-client-control contracts
@@ -139,7 +129,7 @@ jobs:
             plugins/yichen-grok-consult/mcp/authenticated-fallback-policy.test.mjs
 
       - name: Validate the research Skill family
-        run: python yichen-web-research/scripts/validate_family.py
+        run: python yichen-unified-search/scripts/validate_family.py
 
       - name: Reject private paths and credential-shaped values
         run: |
@@ -148,7 +138,6 @@ jobs:
           import re
 
           roots = [
-              Path('yichen-web-research'),
               Path('yichen-unified-search'),
               Path('plugins/yichen-grok-consult'),
               Path('yichen-chatgpt'),

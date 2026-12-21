@@ -245,7 +245,6 @@ python3 "$YICHEN_SKILLS_ROOT/yichen-unified-search/scripts/route_search.py" \
     runtime.conf
   yichen-content-archive/
   yichen-unified-search/
-  yichen-web-research/
 ```
 
 Python 适配器除可选 `idna` 外只使用标准库。`idna` 用于加强 UTS #46 主机名验证；
@@ -312,11 +311,11 @@ AnySearch 每条搜索候选会带一个短期签名，绑定本次 run ID、can
 ```bash
 python3 -m unittest discover -s yichen-unified-search/tests -p 'test_*.py'
 python3 -m compileall -q yichen-unified-search/scripts yichen-unified-search/tests
-python3 yichen-web-research/scripts/validate_family.py
+python3 yichen-unified-search/scripts/validate_family.py
 ```
 
 离线测试覆盖路由、标准化、HMAC 回执、URL 验证、有界回退、脱敏和公开发布合同。
-`validate_family.py` 负责检查与相关调研 Skills 的集成。
+仅在同时安装内容归档、收藏导出和 ASR 时运行 `validate_family.py` 做集成检查。搜索体检可单独运行。
 
 第三方归属见
 [`references/THIRD_PARTY_NOTICES.md`](references/THIRD_PARTY_NOTICES.md)。

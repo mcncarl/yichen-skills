@@ -1,10 +1,10 @@
 # 离线体检
 
-仅在规划多后端、跨平台、登录态任务或解读 `doctor_yichen.py` 输出时读取。此文不扩大 SKILL.md 和子 Skill 的授权范围。
+仅在规划多后端、跨平台、登录态任务或解读 `doctor_yichen.py` 输出时读取。此文不扩大 SKILL.md 和相关 Skill 的授权范围。
 
 ## 事实源
 
-后端的定位、参数、限额、凭证来源、数据流和登录态规则只在下游维护，执行前读取对应文件：
+后端的定位、参数、限额、凭证来源、数据流和登录态规则由各工具分别维护，执行前读取对应文件：
 
 | 范围 | 事实源 |
 |---|---|
@@ -13,17 +13,17 @@
 | 私人收藏与书签链接 | `yichen-bookmarks-export/SKILL.md` |
 | 音视频转写与 ASR 体检 | `yichen-asr/SKILL.md` 与其 `scripts/asr_doctor.py` |
 
-Firecrawl 不进入默认搜索链；知乎只作显式 `zhihu` 平台后端，不替换 AnySearch 的普通网页搜索。不得因为某个后端已安装或浏览器已登录，就绕过子 Skill 的范围、限速和高风险授权门。
+Firecrawl 不进入默认搜索链；知乎只作显式 `zhihu` 平台后端，不替换 AnySearch 的普通网页搜索。不得因为某个后端已安装或浏览器已登录，就绕过相关 Skill 的范围、限速和高风险授权门。
 
 ## 运行
 
-跨平台或登录态任务开始前运行：
+把 `SKILL_DIR` 设为统一搜索的安装目录，跨平台或登录态任务开始前运行下列命令。
 
 ```bash
-python3 ~/.agents/skills/yichen-web-research/scripts/doctor_yichen.py
+python3 "${SKILL_DIR}/scripts/doctor_yichen.py"
 ```
 
-OpenCLI 相关任务再运行 `opencli doctor`。体检只证明后端和安全契约可识别：不实测站点搜索、不读取私人数据、不发起付费或计费探针，也不授权任何写操作或私人读取；有界公开只读会话复用是否允许，以目标子 Skill 的规则为准。
+OpenCLI 相关任务再运行 `opencli doctor`。体检只证明后端和安全契约可识别：不实测站点搜索、不读取私人数据、不发起付费或计费探针，也不授权任何写操作或私人读取；有界公开只读会话复用是否允许，以目标相关 Skill 的规则为准。
 
 ## 通道说明
 

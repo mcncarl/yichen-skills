@@ -100,4 +100,4 @@ python3 ~/.agents/skills/yichen-asr/scripts/asr_doctor.py
 
 自动改用豆包时，`fallback_from` 写 `{"provider": "step", "reason": "quota_exceeded|auth_failed|step_key_missing", "charged": false}`。
 
-本 Skill 是 `$yichen-web-research` 的转写子路由。研究总入口负责决定何时需要转写；本 Skill 只负责已有本地音视频的 ASR，不负责搜索、下载或归档。
+本 Skill 可独立使用，只负责已有本地音视频的 ASR，不负责搜索、下载或归档。

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Inspect portable web-research backends without reading private content."""
+"""Inspect portable search backends without reading private content."""
 
 from __future__ import annotations
 

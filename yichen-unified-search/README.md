@@ -226,7 +226,6 @@ default layout is:
     runtime.conf
   yichen-content-archive/
   yichen-unified-search/
-  yichen-web-research/
 ```
 
 Set `YICHEN_SKILLS_ROOT` when using a different parent directory. The Python
@@ -377,12 +376,12 @@ From the repository root:
 ```bash
 python3 -m unittest discover -s yichen-unified-search/tests -p 'test_*.py'
 python3 -m compileall -q yichen-unified-search/scripts yichen-unified-search/tests
-python3 yichen-web-research/scripts/validate_family.py
+python3 yichen-unified-search/scripts/validate_family.py
 ```
 
 The unit tests are offline and cover routing, normalization, signed receipts,
 URL validation, bounded fallback behavior, redaction, and static publication
-contracts. `validate_family.py` checks the family-level integration.
+contracts. Run `validate_family.py` only with Content Archive, Bookmarks Export and ASR installed alongside Unified Search. The search doctor runs independently.
 
 Third-party attribution is in
 [`references/THIRD_PARTY_NOTICES.md`](references/THIRD_PARTY_NOTICES.md).

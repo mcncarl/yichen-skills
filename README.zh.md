@@ -2,15 +2,13 @@
 
 [English](./README.md) · 中文　|　[官网指南](https://yichen.ai/products/skills/) · [安装](#安装) · [使用授权](#使用授权)
 
-逸尘为 Claude Code、Codex 等智能体整理的 **14 个独立 Skill 和 1 个 Codex 插件**。按任务选一个入口就能开始。只有关键词时用[统一搜索](./yichen-unified-search/README.zh.md)，已有文章或视频链接时用[内容归档](./yichen-content-archive/SKILL.md)，需要交叉核验多个来源时用[综合调研](./yichen-web-research/README.md)。
+逸尘为 Claude Code、Codex 等智能体整理的 **13 个独立 Skill 和 1 个 Codex 插件**。按任务选一个入口就能开始。只有关键词时用[统一搜索](./yichen-unified-search/README.zh.md)，已有文章或视频链接时用[内容归档](./yichen-content-archive/SKILL.md)。
 
 > 仅限个人学习、研究及非商业个人使用。商用须事先取得书面授权，详见 [LICENSE](./LICENSE)。
 
 ## 按任务选择
 
 **想把多个平台的公开帖子和评论整理成表格或报告？** 用独立的 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)，覆盖 16 个平台。已有 CSV 可先在本地分析。需要新数据时，先核对 [SocialBatchAPI 支持的动作](https://socialbatchapi.com/zh/docs/skill)和[计费方式](https://socialbatchapi.com/s/skills-readme)，确认范围与预算上限后再发起付费请求。不要上传私人聊天记录。
-
-想核对不同来源的说法、形成有出处的结论，用下面的 `yichen-web-research`。两者可以独立使用。
 
 ### 搜索、归档与转写
 
@@ -20,7 +18,6 @@
 | 保存指定网页、文章或音视频 | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | 对已确认的目标读取正文、保存媒体或整理本地归档。抖音和小红书抓取器已内置。 |
 | 导出自己的收藏 | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | 经本次明确授权，导出小红书、抖音收藏或 X 书签链接。下载内容需另行指定。 |
 | 转写本地录音或视频 | [`yichen-asr`](./yichen-asr/SKILL.md) | 按所选引擎生成文字、时间戳或字幕。支持本地 Whisper、豆包和另配的 Step 执行器。 |
-| 比较多方说法并形成报告 | [`yichen-web-research`](./yichen-web-research/README.md) | 按需组合以上四项，逐条核对主张与原文，标出冲突和未核实部分。 |
 
 ### 微信、企业微信与 QQ
 
@@ -68,7 +65,6 @@ npx skills add mcncarl/yichen-skills --skill yichen-unified-search
 
 安装后新开会话试一句「用 `$yichen-unified-search` 找近一周关于 AI 编程工具的公开资料，保留原文链接和日期，先不下载」。若未触发，检查当前客户端的 Skill 目录及 `SKILL.md` 中的 `name`。外部服务、账号和付费额度需自行配置。
 
-- **完整调研流程**按[安装说明](./yichen-web-research/README.md#安装与首次使用)把调研入口和四个子 Skill 放在同一层。只配置任务需要的后端。
 - **X 文章草稿**的目录名为 `yichen-x-article-draft-uploader`，安装名为 `x-article-draft-uploader`。请使用[固定版本安装说明](./yichen-x-article-draft-uploader/README.md#安装)中的 `x-article-draft-uploader-v1.0.1`。
 - **Grok 插件** [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.zh.md) 供 Codex 调用 Grok 搜索公开 X 帖子或征求第二意见。按插件说明配置 Grok CLI，再通过仓库自带的插件市场安装。
 

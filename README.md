@@ -2,15 +2,13 @@
 
 English · [中文](./README.zh.md)　|　[Website guides](https://yichen.ai/en/skills/) · [Installation](#installation) · [License](#license)
 
-**14 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. Start with [search](./yichen-unified-search/README.md) for a topic, [archive](./yichen-content-archive/SKILL.md) for a link you already have, or [research](./yichen-web-research/README.md) to compare claims across sources.
+**13 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. Start with [search](./yichen-unified-search/README.md) for a topic or [archive](./yichen-content-archive/SKILL.md) for a link you already have.
 
 > For personal learning, research and non-commercial personal use. Commercial use requires prior written permission. See the [license](./LICENSE).
 
 ## Choose a skill
 
 **Need a CSV or report from public social posts and comments?** Start with [Yichen Research](https://github.com/mcncarl/yichen-research-skill), a separate MIT project for 16 platforms. Analyze a CSV locally first. For new public data, check [supported actions](https://socialbatchapi.com/docs/skill) and [pricing](https://socialbatchapi.com/s/skills-readme-en), then confirm the scope and spending limit before any paid request. Never upload private chat data.
-
-For an open-ended question with conflicting sources, choose `yichen-web-research` below. Neither workflow requires the other.
 
 ### Search, archiving and transcription
 
@@ -20,7 +18,6 @@ For an open-ended question with conflicting sources, choose `yichen-web-research
 | Save selected pages, articles or media | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | Text, downloaded media or a local archive of approved targets. Includes Douyin and Xiaohongshu support. |
 | Export your bookmarks | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | Links from Xiaohongshu, Douyin or X after explicit permission for this task. Downloads require a separate request. |
 | Transcribe a local recording or video | [`yichen-asr`](./yichen-asr/SKILL.md) | Text, timestamps or subtitles depending on the engine. Supports local Whisper, Doubao and separately configured Step executors. |
-| Compare evidence and write a report | [`yichen-web-research`](./yichen-web-research/README.md) | Combines the four tools above as needed, checks claims against original sources and flags disagreements or missing evidence. |
 
 ### WeChat, WeCom and QQ
 
@@ -68,7 +65,6 @@ npx skills add mcncarl/yichen-skills --skill yichen-unified-search
 
 Open a fresh session and try “Use `$yichen-unified-search` to find public sources on AI coding tools from the last week. Include original links and dates. Skip downloads.” If the skill does not load, check the client's active skills folder and the `name` in `SKILL.md`. External services, accounts and paid quotas require separate setup.
 
-- **Full research workflow.** Keep the research coordinator and its four companion skills side by side as described in the [setup guide](./yichen-web-research/README.md#安装与首次使用). Configure only the services your task needs.
 - **X Articles drafts.** The folder is `yichen-x-article-draft-uploader` and the install name is `x-article-draft-uploader`. Follow the [pinned instructions](./yichen-x-article-draft-uploader/README.md#安装) for `x-article-draft-uploader-v1.0.1`.
 - **Grok plugin.** [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.md) lets Codex search public X posts or ask Grok for a second opinion. Set up the Grok CLI as described in the plugin guide, then install via the included marketplace.
 

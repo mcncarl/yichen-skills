@@ -15,8 +15,8 @@ from unittest import mock
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DOCTOR_PATH = ROOT / "yichen-web-research/scripts/doctor_yichen.py"
-VALIDATOR_PATH = ROOT / "yichen-web-research/scripts/validate_family.py"
+DOCTOR_PATH = ROOT / "yichen-unified-search/scripts/doctor_yichen.py"
+VALIDATOR_PATH = ROOT / "yichen-unified-search/scripts/validate_family.py"
 
 
 def load_module(name: str, path: Path):
