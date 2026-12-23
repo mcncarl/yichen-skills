@@ -53,7 +53,7 @@ NOTE_DETAIL_PATTERNS = (
     re.compile(r"/discovery/item/(?P<id>[0-9a-zA-Z]+)/?"),
     # 从作者主页打开的笔记详情；裸 /user/profile/<uid> 仍是主页，不匹配。
     re.compile(r"/user/profile/[0-9a-zA-Z]+/(?P<id>[0-9a-zA-Z]+)/?"),
-    # 网页搜索结果里打开的单篇笔记（统一搜索交接的就是这种链接，带 xsec_token）；
+    # 网页搜索结果里打开的单篇笔记（带 xsec_token）；
     # 只认 24 位十六进制笔记 ID，裸 /search_result?keyword= 搜索页仍拒绝。
     re.compile(r"/search_result/(?P<id>[0-9a-fA-F]{24})/?"),
 )

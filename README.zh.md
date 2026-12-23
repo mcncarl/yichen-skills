@@ -2,22 +2,32 @@
 
 [English](./README.md) · 中文　|　[官网指南](https://yichen.ai/products/skills/) · [安装](#安装) · [使用授权](#使用授权)
 
-逸尘为 Claude Code、Codex 等智能体整理的 **10 个独立 Skill 和 1 个 Codex 插件**。按任务选一个入口就能开始。只有关键词时用[统一搜索](./yichen-unified-search/README.zh.md)，已有文章或视频链接时用[内容归档](./yichen-content-archive/SKILL.md)。
+逸尘为 Claude Code、Codex 等智能体整理的 **9 个独立 Skill 和 1 个 Codex 插件**。搜索社媒、整理评论、把公开链接存成 Markdown，先装 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)。这里放的是它的配件，以及微信、企微、QQ、公众号和写作工具。
 
 > 仅限个人学习、研究及非商业个人使用。商用须事先取得书面授权，详见 [LICENSE](./LICENSE)。
 
 ## 按任务选择
 
-**想把多个平台的公开帖子和评论整理成表格或报告？** 用独立的 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)，覆盖 16 个平台。已有 CSV 可先在本地分析。需要新数据时，先核对 [SocialBatchAPI 支持的动作](https://socialbatchapi.com/zh/docs/skill)和[计费方式](https://socialbatchapi.com/s/skills-readme)，确认范围与预算上限后再发起付费请求。不要上传私人聊天记录。
+### 研究社媒、保存原文
 
-### 搜索、归档与转写
+用独立仓库 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)，覆盖 16 个平台，采用 MIT 许可。它能查账号、作品、评论和热榜，搜 GitHub 项目与小宇宙播客，也能把公众号、X、小红书等公开链接连图带视频存到本地。
 
-| 想做什么 | Skill | 交付内容 |
+```bash
+npx skills add mcncarl/yichen-research-skill
+```
+
+公开来源拿不到时，可核对 [SocialBatchAPI 支持的动作](https://socialbatchapi.com/zh/docs/skill)和[计费方式](https://socialbatchapi.com/s/skills-readme)，确认范围与预算上限后再发起付费请求。不要上传私人聊天记录。
+
+### 配合 Research 使用
+
+这几项要登录、要装浏览器或要转写模型，所以单独安装。不装它们，Research 照常使用。
+
+| 想做什么 | 安装 | 交付内容 |
 | --- | --- | --- |
-| 从关键词找资料 | [`yichen-unified-search`](./yichen-unified-search/README.zh.md) | 网页、AI 动态和各平台的候选链接、来源及覆盖缺口。 |
-| 保存指定网页、文章或音视频 | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | 对已确认的目标读取正文、保存媒体或整理本地归档。抖音和小红书抓取器已内置。 |
-| 导出自己的收藏 | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | 经本次明确授权，导出小红书、抖音收藏或 X 书签链接。下载内容需另行指定。 |
-| 转写本地录音或视频 | [`yichen-asr`](./yichen-asr/SKILL.md) | 按所选引擎生成文字、时间戳或字幕。支持本地 Whisper、豆包和另配的 Step 执行器。 |
+| 保存抖音视频、小宇宙单集、整个网站栏目，或其他网站的公开音视频 | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | 本地文件和归档清单。小红书、YouTube 匿名读不到时，经你当次同意可用自己的登录态。 |
+| 导出自己的收藏 | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | 经本次明确授权，导出小红书、抖音收藏或 X 书签链接。导出的文件可交给 Research 的 `save --input-file`。 |
+| 转写录音或视频 | [`yichen-asr`](./yichen-asr/SKILL.md) | 按所选引擎生成文字、时间戳或字幕。支持本地 Whisper、豆包和另配的 Step 执行器。Research 的 `save --transcribe` 会直接调用它。 |
+| 用自己的 Grok 账号搜 X | [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.zh.md) 插件 | 默认关闭，点名用 Grok 时才搜索。也可以让 Grok 给第二意见。 |
 
 ### 微信、企业微信与 QQ
 
@@ -29,7 +39,7 @@
 
 ### 公众号文章调研与归档
 
-**读一篇公众号文章，保存 Markdown 和配图。** 把单篇公开链接交给 [`yichen-wechat-reader` 独立仓库](https://github.com/mcncarl/yichen-wechat-reader)里的阅读器，或使用[合集内的同名 Skill](./yichen-wechat-reader/README.md)。两处任选一个安装即可。个人非商业使用免费，无需登录或 API Key。阅读器不接受链接清单，也不采集整号历史。
+**读一篇公众号文章，保存 Markdown 和配图。** 把单篇公开链接交给 [`yichen-wechat-reader` 独立仓库](https://github.com/mcncarl/yichen-wechat-reader)里的阅读器，或使用[合集内的同名 Skill](./yichen-wechat-reader/README.md)。两处任选一个安装即可。个人非商业使用免费，无需登录或 API Key。手上有一批链接时，用 Research 的 `save --input-file` 一次保存。两者都不采集整号历史。
 
 ```bash
 npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
@@ -53,22 +63,37 @@ npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
 
 ## 安装
 
-使用 Skills CLI 时，第一条命令列出入口，第二条以统一搜索为例。安装其他普通 Skill 时，把名称换成表中对应项。
+第一条命令列出全部入口，第二条以公众号单篇阅读器为例。安装其他 Skill 时，把名称换成表中对应项。
 
 ```bash
 npx skills add mcncarl/yichen-skills --list
-npx skills add mcncarl/yichen-skills --skill yichen-unified-search
+npx skills add mcncarl/yichen-skills --skill yichen-wechat-reader
 ```
 
-安装后新开会话试一句「用 `$yichen-unified-search` 找近一周关于 AI 编程工具的公开资料，保留原文链接和日期，先不下载」。若未触发，检查当前客户端的 Skill 目录及 `SKILL.md` 中的 `name`。外部服务、账号和付费额度需自行配置。
+安装后新开会话，给一条公开的公众号文章链接，说「用 `$yichen-wechat-reader` 把这篇存成 Markdown 和配图」。若未触发，检查当前客户端的 Skill 目录及 `SKILL.md` 中的 `name`。外部服务、账号和付费额度需自行配置。
 
 - **X 文章草稿**的目录名为 `yichen-x-article-draft-uploader`，安装名为 `x-article-draft-uploader`。请使用[固定版本安装说明](./yichen-x-article-draft-uploader/README.md#安装)中的 `x-article-draft-uploader-v1.0.1`。
-- **Grok 插件** [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.zh.md) 供 Codex 调用 Grok 搜索公开 X 帖子或征求第二意见。按插件说明配置 Grok CLI，再通过仓库自带的插件市场安装。
+- **Grok 插件** [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.zh.md) 供 Codex 征求 Grok 的第二意见，或在你点名时用它搜索公开 X 帖子。按插件说明配置 Grok CLI，再通过仓库自带的插件市场安装。
 
 ```bash
 codex plugin marketplace add mcncarl/yichen-skills --ref main
 codex plugin add yichen-grok-consult@yichen-skills
 ```
+
+<details>
+<summary>以前装过的入口去哪了</summary>
+
+2026 年 12 月做了一次合并。已安装的旧版可以继续使用，但不再更新。旧代码保留在提交 [`31d1ae1`](https://github.com/mcncarl/yichen-skills/tree/31d1ae11ce5435a132784884ff7d3cb978f72160)。
+
+| 旧入口 | 现在用什么 |
+| --- | --- |
+| `yichen-unified-search` | 社媒、GitHub 和小宇宙搜索用 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)。普通网页用智能体自带的搜索。AI HOT 用它自己的 [`aihot`](https://github.com/KKKKhazix/khazix-skills) |
+| `yichen-content-archive` 里的公众号、X、微博和 B 站 | Yichen Research 的 `save` |
+| `yichen-wechat-mp-batch-exporter` | [`yichen-wechat-reader`](https://github.com/mcncarl/yichen-wechat-reader) 读单篇，[本地版](https://yichen.ai/products/skills/wechat-archive/)按账号归档 |
+| `yichen-web-research` | Yichen Research |
+| `yichen-chatgpt`、`yichen-mac-wechat-dual-open`、`yichen-wecom-operations` | 已停止维护 |
+
+</details>
 
 ## 数据与权限
 
@@ -76,25 +101,20 @@ codex plugin add yichen-grok-consult@yichen-skills
 
 - 公共检索、个人收藏、外部上传和写入各自需要相应权限。不要绕过验证码、访问控制或平台限额。使用者需自行遵守对应服务的条款、隐私政策和当地法规。
 - 搜索词与选定的公开链接会传给对应服务。使用云端转写前确认音视频可以上传，处理敏感录音可选择[本地 Whisper](./yichen-asr/references/providers.md)。
-- Grok 请求会发给 xAI。
+- 只有你本次点名用 Grok 搜 X，插件才会把检索词发给 xAI，并使用你的 Grok 额度。普通 X 搜索不会启用它。
 
 <details>
-<summary>展开查看各个搜索服务接收的数据</summary>
+<summary>展开查看各项功能会把什么发给谁</summary>
 
-搜索文本会发送给当前路由选中的后端。不要在搜索词中放入密码、Cookie、个人数据、商业机密或私有 URL。
-当当前服务要求 API 或 OAuth 凭据时，凭据只会按该服务协议发送给该服务；适配器不会把凭据值放入候选输出，也不会将其持久化到本仓库。
+不要在检索词或链接里放密码、Cookie、个人数据、商业机密或私有地址。Research 的数据说明见它自己的仓库。
 
-| 路线 | 离开本机进程的数据 | 接收方与边界 |
+| 功能 | 离开本机的数据 | 接收方与边界 |
 |---|---|---|
-| AI HOT | AI 动态发现词以及可选分类/日期条件 | AI HOT 公开 API；AI 生成摘要只是发现线索，不是已核验证据 |
-| AnySearch | 普通、批量或垂直查询及参数；只在显式核验时发送已选当前候选 URL | AnySearch；短期候选回执及其签名材料只留在本机 |
-| GitHub | 仓库搜索词；已配置时，`gh` 可使用其 GitHub API 凭据 | 仅 GitHub；命令强制 `--visibility public`，查询只作为位置参数，不返回私有仓库 |
-| Firecrawl | 显式提供的公开站点 Map 种子 URL 或已选且已签名 AnySearch 候选 URL，以及协议 `Authorization` header 中的 Firecrawl API 凭据 | 仅 Firecrawl；不发送浏览器 Cookie、页面 actions 或自定义页面 header。适配器不输出、不持久化凭据。Scrape 设置 `storeInCache=false`；Map 不作缓存控制声明，两条路线都不承诺零数据保留 |
-| 知乎 | 关键词查询或显式热榜请求；另行安装的运行时可从 Keychain 状态认证 | 通过另行安装的知乎 Open Platform CLI 兼容运行时发给知乎；本仓库不包含、也不独立核验该运行时、其凭据或私人账号命令 |
-| 微博 | 公开关键词查询 | 先发给 `m.weibo.cn` 并使用仅驻留内存的临时匿名访客会话；只有访问门失败才允许一次有界 OpenCLI 回退并复用现有浏览器会话。Cookie 值不进入适配器命令、结果或日志 |
-| YouTube | 关键词/频道标识以及公开搜索条件；配置 API Key 时，Key 会位于 Data API 请求 URL 中 | YouTube Data API 或 `yt-dlp` 访问的 YouTube 公开界面；适配器不输出、不持久化 Key，不下载媒体 |
-| X Quick / Research | 为当前有界搜索生成的每个查询；Grok CLI 使用其账号 OAuth 凭据与 xAI 通信 | 通过官方 Grok CLI 的原生 `x_search` 发给 xAI；只有 Grok 明确额度耗尽时才允许匿名 FxTwitter，OpenCLI/xreach 默认禁用，只能在当前任务明确授权后开启 |
-| 小红书/抖音公开搜索 | 请求的公开搜索词 | 通过有界只读 OpenCLI 复用浏览器会话发给对应平台；该授权不延伸到私人收藏或写操作 |
+| 抖音、小宇宙、小红书、YouTube 和其他公开媒体 | 你给出的公开链接 | 对应平台。默认匿名，使用登录态须逐次同意 |
+| 整站归档 | 公开站点地址、范围参数和你的 Firecrawl 密钥 | 仅 Firecrawl。设置 `storeInCache=false`，不承诺零数据保留 |
+| 单个网页归档 | 公开网页地址 | Jina Reader 或你的网页读取工具 |
+| 云端转写 | 音频文件和标题、热词 | 你选定的 StepFun 或火山引擎。本地 Whisper 不上传 |
+| Grok 搜 X | 本次公开检索词 | xAI。单独使用插件且额度明确耗尽时，会改用匿名 FxTwitter。OpenCLI 和 xreach 须针对当前任务另行授权 |
 
 </details>
 
@@ -150,19 +170,9 @@ codex plugin add yichen-grok-consult@yichen-skills
 - [`afar1/fieldtheory-cli`](https://github.com/afar1/fieldtheory-cli) — MIT 许可的可选外部运行时；本仓库未打包 Field Theory 源码或二进制
 - 所要求的 `graphql-only` 标识指用户自行维护的修改版，不是上游官方发布名称；该修改版未在本仓库分发
 
-`yichen-unified-search` 的 YouTube 搜索/筛选实现部分派生自：
-
-- Joe Sun 的 [`joeseesun/yt-search-download`](https://github.com/joeseesun/yt-search-download) — MIT 许可；上游 copyright 和完整许可文本保留在 `licenses/joeseesun-yt-search-download-LICENSE.txt`
-- 本仓库只改编公开搜索/筛选行为；本地适配器输出标准发现候选，不包含上游的下载、字幕或媒体提取工作流
-
-知乎路线调用另行安装的知乎 Open Platform CLI 兼容运行时；本仓库不独立核验其厂商来源：
-
-- 本仓库不分发知乎 CLI 源码或二进制，也不为该外部可执行文件授权
-- 用户安装或使用前，必须识别该运行时的分发方，并查阅当前版本的许可和服务条款
-
 详细说明见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
 
-本项目与 AI HOT、AnySearch、Firecrawl、知乎、微博、YouTube、Google、X、xAI、OpenAI、微信、腾讯、小红书、抖音或 Field Theory 上游无隶属、背书或合作关系。
+本项目与 Firecrawl、YouTube、Google、X、xAI、OpenAI、微信、腾讯、QQ、小红书、抖音、小宇宙或 Field Theory 上游无隶属、背书或合作关系。
 
 </details>
 

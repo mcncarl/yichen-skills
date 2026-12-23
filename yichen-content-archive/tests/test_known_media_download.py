@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 from __future__ import annotations
 
-import contextlib
 import email.message
-import http.client
 import importlib.util
-import io
 import json
 import os
 import pathlib
@@ -64,60 +61,6 @@ class KnownMediaDownloadTests(unittest.TestCase):
                 "https://user:password@example.com/video", resolve_dns=False
             )
 
-    def test_x_selector_uses_highest_bitrate_mp4(self):
-        content = {
-            "media": {
-                "videos": [
-                    {
-                        "id": "123",
-                        "url": "https://video.twimg.com/fallback.mp4",
-                        "width": 1280,
-                        "height": 720,
-                        "duration": 10.5,
-                        "formats": [
-                            {
-                                "url": "https://video.twimg.com/low.mp4",
-                                "container": "mp4",
-                                "bitrate": 256000,
-                            },
-                            {
-                                "url": "https://video.twimg.com/high.mp4",
-                                "container": "mp4",
-                                "bitrate": 2176000,
-                            },
-                            {
-                                "url": "https://video.twimg.com/master.m3u8",
-                                "container": "m3u8",
-                            },
-                        ],
-                    }
-                ]
-            }
-        }
-        selected = MEDIA.select_x_videos(content)
-        self.assertEqual(len(selected), 1)
-        self.assertEqual(selected[0]["url"], "https://video.twimg.com/high.mp4")
-        self.assertEqual(selected[0]["bitrate"], 2176000)
-
-    def test_x_selector_rejects_unapproved_media_host(self):
-        content = {
-            "media": {
-                "videos": [
-                    {
-                        "formats": [
-                            {
-                                "url": "https://example.com/video.mp4",
-                                "container": "mp4",
-                                "bitrate": 9999999,
-                            }
-                        ]
-                    }
-                ]
-            }
-        }
-        with self.assertRaises(MEDIA.KnownMediaError):
-            MEDIA.select_x_videos(content)
-
     def test_existing_output_directory_gets_new_run(self):
         with tempfile.TemporaryDirectory(prefix="known-media-download-test-") as root:
             requested = pathlib.Path(root) / "media-example"
@@ -156,40 +99,24 @@ class KnownMediaDownloadTests(unittest.TestCase):
         for unsafe in ("--prefer-insecure", "--no-check-certificates", "--legacy-server-connect"):
             self.assertNotIn(unsafe, command)
 
-    def test_x_page_urls_skip_local_dns_but_keep_url_checks(self):
-        # Observed 2026-10-23: a fake-IP proxy DNS answered 198.18.0.11 for x.com.
-        fake_ip = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("198.18.0.11", 443))]
-        no_video = {
-            "status": "success",
-            "input": {"id": "2000000000000000001"},
-            "content": {"id": "2000000000000000001", "media": None},
-        }
-        reader = MEDIA.load_x_reader()
-        with mock.patch.object(
-            MEDIA.socket, "getaddrinfo", return_value=fake_ip
-        ) as resolve, mock.patch.object(
-            MEDIA, "load_x_reader", return_value=reader
-        ), mock.patch.object(reader, "read_known_url", return_value=no_video):
+    def test_links_saved_by_yichen_research_stop_before_any_request(self):
+        with mock.patch.object(MEDIA.socket, "getaddrinfo") as resolve, mock.patch.object(
+            MEDIA, "preflight_generic"
+        ) as preflight:
             for url in (
                 "https://x.com/example/status/2000000000000000001",
-                "https://www.x.com/example/status/2000000000000000001",
-                "https://twitter.com/i/status/2000000000000000001",
                 "https://mobile.twitter.com/example/status/2000000000000000001",
+                "https://weibo.com/u/1234567890?layerid=5000000000000000",
+                "https://m.weibo.cn/detail/5000000000000000",
+                "https://mp.weixin.qq.com/s/example",
             ):
                 with self.subTest(url=url):
                     with self.assertRaises(MEDIA.KnownMediaError) as raised:
                         MEDIA.run(url, output_dir=None, timeout=10)
-                    self.assertEqual(raised.exception.category, "no_public_video")
-            for url, category in (
-                ("http://x.com/example/status/1", "unsupported_url"),
-                ("https://user:secret@x.com/example/status/1", "unsupported_url"),
-                ("https://x.com:8443/example/status/1", "unsupported_port"),
-            ):
-                with self.subTest(url=url):
-                    with self.assertRaises(MEDIA.KnownMediaError) as raised:
-                        MEDIA.run(url, output_dir=None, timeout=10)
-                    self.assertEqual(raised.exception.category, category)
+                    self.assertEqual(raised.exception.category, "use_yichen_research")
+                    self.assertIn("mcncarl/yichen-research-skill", raised.exception.message)
         resolve.assert_not_called()
+        preflight.assert_not_called()
 
     def test_other_hosts_still_reject_fake_ip_answers_when_doh_is_unavailable(self):
         fake_ip = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("198.18.2.104", 443))]
@@ -237,245 +164,6 @@ class KnownMediaDownloadTests(unittest.TestCase):
             MEDIA.safe_source_url("https://example.com/watch/1?token=secret#part"),
             "https://example.com/watch/1",
         )
-
-
-class FakeMediaResponse:
-    def __init__(
-        self,
-        body=b"\x00\x00\x00\x18ftypmp42",
-        *,
-        content_type="video/mp4",
-        content_length="auto",
-        final_url="https://video.twimg.com/ext_tw_video/1/pu/vid/a.mp4",
-        read_error=None,
-    ):
-        self.body = io.BytesIO(body)
-        self.headers = email.message.Message()
-        self.headers["Content-Type"] = content_type
-        if content_length == "auto":
-            content_length = str(len(body))
-        if content_length is not None:
-            self.headers["Content-Length"] = content_length
-        self.final_url = final_url
-        self.read_error = read_error
-
-    def geturl(self):
-        return self.final_url
-
-    def read(self, amount):
-        if self.read_error is not None:
-            raise self.read_error
-        return self.body.read(amount)
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *_exc):
-        return False
-
-
-class FakeOpener:
-    def __init__(self, response=None, error=None):
-        self.response = response
-        self.error = error
-        self.requests = []
-
-    def open(self, request, timeout):
-        self.requests.append(request)
-        if self.error is not None:
-            raise self.error
-        return self.response
-
-
-X_VIDEO_URL = "https://video.twimg.com/ext_tw_video/1/pu/vid/a.mp4"
-
-
-class XVideoDownloadTests(unittest.TestCase):
-    def download(self, opener, directory):
-        destination = pathlib.Path(directory) / "x-1-video-1.mp4"
-        with mock.patch.object(MEDIA.urllib.request, "build_opener", return_value=opener):
-            MEDIA.download_x_file(X_VIDEO_URL, destination, timeout=5)
-        return destination
-
-    def assert_download_error(self, opener, category):
-        with tempfile.TemporaryDirectory() as directory:
-            with self.assertRaises(MEDIA.KnownMediaError) as raised:
-                self.download(opener, directory)
-            self.assertEqual(raised.exception.category, category)
-            self.assertFalse((pathlib.Path(directory) / "x-1-video-1.mp4").exists())
-        return raised.exception
-
-    def test_complete_body_is_renamed_from_part_file(self):
-        with tempfile.TemporaryDirectory() as directory:
-            destination = self.download(FakeOpener(FakeMediaResponse()), directory)
-            self.assertEqual(destination.read_bytes(), b"\x00\x00\x00\x18ftypmp42")
-            self.assertFalse(MEDIA.part_path(destination).exists())
-
-    def test_truncated_or_empty_body_is_never_renamed(self):
-        for response in (
-            FakeMediaResponse(b"1234", content_length="10"),
-            FakeMediaResponse(b"", content_length=None),
-        ):
-            with self.subTest(length=response.headers["Content-Length"]):
-                with tempfile.TemporaryDirectory() as directory:
-                    with self.assertRaises(MEDIA.KnownMediaError) as raised:
-                        self.download(FakeOpener(response), directory)
-                    self.assertEqual(raised.exception.category, "incomplete_download")
-                    destination = pathlib.Path(directory) / "x-1-video-1.mp4"
-                    self.assertFalse(destination.exists())
-                    self.assertTrue(MEDIA.part_path(destination).exists())
-
-    def test_content_type_and_length_gates(self):
-        self.assert_download_error(
-            FakeOpener(FakeMediaResponse(content_type="text/html")), "unexpected_media_type"
-        )
-        self.assert_download_error(
-            FakeOpener(FakeMediaResponse(content_length=str(4 * 1024**3 + 1))),
-            "media_too_large",
-        )
-        for malformed in ("abc", "-1", "1_000", "1e3"):
-            with self.subTest(content_length=malformed):
-                self.assert_download_error(
-                    FakeOpener(FakeMediaResponse(content_length=malformed)),
-                    "invalid_response",
-                )
-        with mock.patch.object(MEDIA, "MAX_MEDIA_BYTES", 8):
-            # No Content-Length: the streamed byte count is still capped.
-            self.assert_download_error(
-                FakeOpener(FakeMediaResponse(b"x" * 9, content_length=None)),
-                "media_too_large",
-            )
-
-    def test_redirects_and_final_url_stay_on_the_video_cdn(self):
-        handler = MEDIA.XMediaRedirectHandler()
-        with self.assertRaises(MEDIA.KnownMediaError) as raised:
-            handler.redirect_request(
-                None, None, 302, "Found", {}, "https://evil.example/a.mp4"
-            )
-        self.assertEqual(raised.exception.category, "unsafe_media_url")
-        self.assert_download_error(
-            FakeOpener(FakeMediaResponse(final_url="http://video.twimg.com/a.mp4")),
-            "unsafe_media_url",
-        )
-        with self.assertRaises(MEDIA.KnownMediaError):
-            MEDIA.download_x_file("https://pbs.twimg.com/a.mp4", pathlib.Path("unused"), timeout=5)
-
-    def test_transport_failures_are_classified(self):
-        cases = (
-            (FakeOpener(error=socket.timeout("timed out")), "timeout"),
-            (FakeOpener(error=urllib.error.URLError(socket.timeout("timed out"))), "timeout"),
-            (FakeOpener(error=http.client.BadStatusLine("junk")), "download_failed"),
-            (FakeOpener(error=ConnectionResetError()), "download_failed"),
-            (
-                FakeOpener(FakeMediaResponse(read_error=http.client.IncompleteRead(b"x"))),
-                "download_failed",
-            ),
-            (FakeOpener(FakeMediaResponse(read_error=socket.timeout("timed out"))), "timeout"),
-        )
-        for opener, category in cases:
-            with self.subTest(category=category, opener=opener.error or opener.response.read_error):
-                self.assert_download_error(opener, category)
-
-
-def x_reader_with(result):
-    reader = MEDIA.load_x_reader()
-    reader.read_known_url = mock.Mock(return_value=result)
-    return reader
-
-
-def x_video_result(*videos, status_id="2000000000000000001", status="success"):
-    return {
-        "status": status,
-        "input": {"id": status_id},
-        "content": {
-            "id": status_id,
-            "text": "post",
-            "media": {"videos": [{"url": url} for url in videos]},
-        },
-        "errors": [],
-    }
-
-
-class XRunTests(unittest.TestCase):
-    def test_reader_failure_keeps_its_category(self):
-        failed = {
-            "status": "failed",
-            "content": None,
-            "errors": [{"backend": "fxtwitter-public", "category": "rate_limited", "message": "HTTP 429"}],
-        }
-        with tempfile.TemporaryDirectory() as home, mock.patch.object(
-            MEDIA, "load_x_reader", return_value=x_reader_with(failed)
-        ), mock.patch.object(MEDIA.Path, "home", return_value=pathlib.Path(home)):
-            with self.assertRaises(MEDIA.KnownMediaError) as raised:
-                MEDIA.run("https://x.com/a/status/2000000000000000001", output_dir=None, timeout=10)
-            self.assertEqual(raised.exception.category, "rate_limited")
-            self.assertEqual(list(pathlib.Path(home).iterdir()), [])
-
-    def test_invalid_source_id_never_reaches_a_local_path(self):
-        for bad_id in ("1/../../escaped", "0", "１２３", "1" * 21):
-            result = x_video_result(X_VIDEO_URL, status_id=bad_id)
-            with self.subTest(bad_id=bad_id), tempfile.TemporaryDirectory() as home, mock.patch.object(
-                MEDIA, "load_x_reader", return_value=x_reader_with(result)
-            ), mock.patch.object(
-                MEDIA.Path, "home", return_value=pathlib.Path(home)
-            ), mock.patch.object(MEDIA, "download_x_file") as download:
-                with self.assertRaises(MEDIA.KnownMediaError) as raised:
-                    MEDIA.run("https://x.com/i/article/2032093606551707648", output_dir=None, timeout=10)
-                self.assertEqual(raised.exception.category, "invalid_response")
-                self.assertEqual(list(pathlib.Path(home).iterdir()), [])
-                download.assert_not_called()
-
-    def test_partial_multi_video_run_records_each_item(self):
-        calls = []
-
-        def flaky(url, destination, *, timeout):
-            calls.append(destination)
-            if len(calls) == 2:
-                MEDIA.part_path(destination).write_bytes(b"half")
-                raise MEDIA.KnownMediaError("incomplete_download", "short body")
-            destination.write_bytes(b"video")
-
-        result = x_video_result(X_VIDEO_URL, "https://video.twimg.com/2.mp4")
-        with tempfile.TemporaryDirectory() as root, mock.patch.object(
-            MEDIA, "load_x_reader", return_value=x_reader_with(result)
-        ), mock.patch.object(MEDIA, "download_x_file", side_effect=flaky):
-            output = pathlib.Path(root) / "out"
-            run = MEDIA.run("https://x.com/a/status/2000000000000000001", output_dir=str(output), timeout=10)
-            self.assertEqual(run["status"], "partial")
-            self.assertEqual(run["output_dir"], str(output))
-            metadata = json.loads((output / "metadata.json").read_text())
-            self.assertEqual(metadata["status"], "partial")
-            self.assertEqual(metadata["counts"], {"requested": 2, "success": 1, "failed": 1})
-            first, second = metadata["artifacts"]
-            self.assertEqual(first["status"], "success")
-            self.assertEqual(first["size"], 5)
-            self.assertEqual(second["status"], "failed")
-            self.assertIsNone(second["path"])
-            self.assertEqual(second["error"]["category"], "incomplete_download")
-            self.assertEqual(second["incomplete_path"], str(MEDIA.part_path(calls[1])))
-
-    def test_all_failed_run_reports_output_dir_and_metadata(self):
-        def failing(url, destination, *, timeout):
-            raise MEDIA.KnownMediaError("timeout", "slow")
-
-        result = x_video_result(X_VIDEO_URL)
-        with tempfile.TemporaryDirectory() as root, mock.patch.object(
-            MEDIA, "load_x_reader", return_value=x_reader_with(result)
-        ), mock.patch.object(MEDIA, "download_x_file", side_effect=failing):
-            output = pathlib.Path(root) / "out"
-            stdout = io.StringIO()
-            with mock.patch.object(
-                sys, "argv", ["known_media_download.py", "https://x.com/a/status/2000000000000000001", "--output-dir", str(output)]
-            ), contextlib.redirect_stdout(stdout):
-                exit_code = MEDIA.main()
-            self.assertEqual(exit_code, 2)
-            printed = json.loads(stdout.getvalue())
-            self.assertEqual(printed["status"], "failed")
-            self.assertEqual(printed["error"]["category"], "timeout")
-            self.assertEqual(printed["output_dir"], str(output))
-            metadata = json.loads(pathlib.Path(printed["metadata_path"]).read_text())
-            self.assertEqual(metadata["status"], "failed")
-            self.assertEqual(metadata["artifacts"][0]["status"], "failed")
 
 
 PUBLIC_DNS = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]

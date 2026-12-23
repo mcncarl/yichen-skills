@@ -150,7 +150,7 @@ class XiaohongshuUrlScopeTests(unittest.TestCase):
             "https://www.xiaohongshu.com/discovery/item/abc123/": "abc123",
             "https://www.xiaohongshu.com/user/profile/5f00aa/abc123": "abc123",
             "https://www.xiaohongshu.com/explore?note_id=abc123": "abc123",
-            # Live 2026-10-31: unified-search hands off web search-result note links.
+            # Live 2026-10-31: note links opened from a web search result page.
             "https://www.xiaohongshu.com/search_result/6ae2b9d10000000000000001?xsec_token=t&xsec_source=": (
                 "6ae2b9d10000000000000001"
             ),

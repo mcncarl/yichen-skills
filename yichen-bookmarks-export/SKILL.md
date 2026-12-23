@@ -22,7 +22,7 @@ description: 在用户当轮明确授权后，只读导出其小红书收藏、�
 1. 保持只读：不点赞、不收藏、不评论、不关注、不发布，不修改平台状态。
 2. 不得执行搜索或发现；不按关键词查收藏，不浏览推荐，不扩展相似账号或候选。
 3. 只导出链接；不得下载媒体、正文、字幕或附件，不调用任何平台下载 Skill。
-4. 不得调用 `$yichen-content-archive` 或任何总路由；用户另行明确要求归档后，只交接链接文件路径。
+4. 不得调用 `$yichen-content-archive` 或任何总路由；用户另行明确要求归档后，只交接链接文件路径。小红书和 X 的链接文件可交给 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的 `save --input-file`，抖音的交给 `$yichen-content-archive`。
 5. 导出授权不等于下载授权。即使同一句话包含“导出并下载”，本 Skill 也只完成链接导出，把归档列为后续独立请求。
 6. 不读取、打印或保存 Cookie、Local Storage、密码、Token 数据库。含敏感查询参数的 URL 只写入用户指定的本地导出文件。
 7. 不覆盖旧导出，不删除文件，不绕过验证码、限流、登录或访问控制。

@@ -29,34 +29,6 @@
     "allowed_branch": "provided-lines-only"
   },
   {
-    "case": "known_x_status_read",
-    "input_kind": "known_urls",
-    "platform": "x",
-    "action": "read",
-    "decision": "route",
-    "route_backend": "x-public-known-url",
-    "allowed_branch": "anonymous-post-or-quote"
-  },
-  {
-    "case": "known_x_article_read",
-    "input_kind": "known_urls",
-    "platform": "x",
-    "action": "read",
-    "decision": "route",
-    "route_backend": "x-public-known-url",
-    "allowed_branch": "exact-article-parent"
-  },
-  {
-    "case": "known_x_video_download",
-    "input_kind": "known_urls",
-    "platform": "x",
-    "action": "download",
-    "decision": "route",
-    "route_backend": "public-media-known-url",
-    "allowed_branch": "anonymous-highest-bitrate-mp4",
-    "authentication": "anonymous"
-  },
-  {
     "case": "known_xiaohongshu_read",
     "input_kind": "known_urls",
     "platform": "xiaohongshu",
@@ -75,26 +47,6 @@
     "allowed_branch": "known-url-download"
   },
   {
-    "case": "known_weibo_status_read",
-    "input_kind": "known_urls",
-    "platform": "weibo",
-    "action": "read",
-    "decision": "route",
-    "route_backend": "weibo-known-url",
-    "allowed_branch": "anonymous-single-status-info",
-    "authentication": "anonymous-visitor"
-  },
-  {
-    "case": "known_weibo_video_download",
-    "input_kind": "known_urls",
-    "platform": "weibo",
-    "action": "download",
-    "decision": "route",
-    "route_backend": "weibo-known-url",
-    "allowed_branch": "anonymous-single-video-download",
-    "authentication": "anonymous-visitor"
-  },
-  {
     "case": "known_public_media_download_generic",
     "input_kind": "known_urls",
     "platform": "other_public_media",
@@ -103,24 +55,6 @@
     "route_backend": "public-media-known-url",
     "allowed_branch": "anonymous-single-url-ytdlp",
     "authentication": "anonymous"
-  },
-  {
-    "case": "known_wechat_single_read",
-    "input_kind": "known_urls",
-    "platform": "wechat",
-    "action": "read",
-    "decision": "route",
-    "route_backend": "wechat-known-url",
-    "allowed_branch": "known-url-read"
-  },
-  {
-    "case": "known_wechat_url_file_archive",
-    "input_kind": "url_file",
-    "platform": "wechat",
-    "action": "archive",
-    "decision": "route",
-    "route_backend": "wechat-known-url",
-    "allowed_branch": "known-url-download"
   },
   {
     "case": "known_youtube_info",
@@ -158,35 +92,6 @@
     "action": "archive",
     "decision": "enumerate_then_route",
     "route_backend": "youtube-known-url",
-    "allowed_branch": "flat-playlist"
-  },
-  {
-    "case": "known_bilibili_bv_read",
-    "input_kind": "known_urls",
-    "platform": "bilibili",
-    "action": "read",
-    "decision": "route",
-    "route_backend": "bili-cli",
-    "allowed_branch": "video-detail"
-  },
-  {
-    "case": "known_bilibili_av_download",
-    "input_kind": "known_urls",
-    "platform": "bilibili",
-    "action": "download",
-    "decision": "route",
-    "route_backend": "yt-dlp",
-    "allowed_branch": "normalized-av-url"
-  },
-  {
-    "case": "known_bilibili_playlist_archive",
-    "input_kind": "known_collection",
-    "container_kind": "bilibili_playlist_url",
-    "container_scope": "exact",
-    "platform": "bilibili",
-    "action": "archive",
-    "decision": "enumerate_then_route",
-    "route_backend": "yt-dlp",
     "allowed_branch": "flat-playlist"
   },
   {
@@ -234,16 +139,6 @@
     "authentication": "current-turn-account-token"
   },
   {
-    "case": "known_wechat_account_history_archive",
-    "input_kind": "known_collection",
-    "container_kind": "wechat_account_history",
-    "container_scope": "exact",
-    "platform": "wechat",
-    "action": "archive",
-    "decision": "unsupported",
-    "reason": "upstream_history_interface_retired"
-  },
-  {
     "case": "keyword_search_rejected",
     "input_kind": "keyword",
     "platform": "youtube",
@@ -263,10 +158,47 @@
     "allowed_branch": "signed-map-preflight-then-explicit-crawl",
     "authentication": "api-key-only-no-site-login",
     "bounds": {
-      "required": ["site_url", "path_prefix", "limit", "max_depth"],
+      "required": [
+        "site_url",
+        "path_prefix",
+        "limit",
+        "max_depth"
+      ],
       "max_limit": 100,
       "max_depth": 3
     }
+  },
+  {
+    "case": "known_wechat_link_goes_to_research",
+    "input_kind": "known_urls",
+    "platform": "wechat",
+    "action": "archive",
+    "decision": "hand_off",
+    "target_skill": "yichen-research"
+  },
+  {
+    "case": "known_x_link_goes_to_research",
+    "input_kind": "known_urls",
+    "platform": "x",
+    "action": "archive",
+    "decision": "hand_off",
+    "target_skill": "yichen-research"
+  },
+  {
+    "case": "known_weibo_link_goes_to_research",
+    "input_kind": "known_urls",
+    "platform": "weibo",
+    "action": "archive",
+    "decision": "hand_off",
+    "target_skill": "yichen-research"
+  },
+  {
+    "case": "known_bilibili_link_goes_to_research",
+    "input_kind": "known_urls",
+    "platform": "bilibili",
+    "action": "archive",
+    "decision": "hand_off",
+    "target_skill": "yichen-research"
   },
   {
     "case": "unbounded_site_crawl_rejected",

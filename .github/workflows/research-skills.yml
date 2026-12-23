@@ -4,7 +4,6 @@ name: Research skills contracts
 'on':
   push:
     paths:
-      - 'yichen-unified-search/**'
       - 'yichen-content-archive/**'
       - 'yichen-bookmarks-export/**'
       - 'yichen-asr/**'
@@ -14,6 +13,7 @@ name: Research skills contracts
       - 'scripts/reader.lock.json'
       - 'yichen-agent-memory/**'
       - 'scripts/compare_installed_skills.py'
+      - 'scripts/validate_collection.py'
       - 'docs/skill-maintenance.md'
       - 'README.md'
       - 'README.zh.md'
@@ -23,7 +23,6 @@ name: Research skills contracts
       - '.github/requirements-research-skills.txt'
   pull_request:
     paths:
-      - 'yichen-unified-search/**'
       - 'yichen-content-archive/**'
       - 'yichen-bookmarks-export/**'
       - 'yichen-asr/**'
@@ -33,6 +32,7 @@ name: Research skills contracts
       - 'scripts/reader.lock.json'
       - 'yichen-agent-memory/**'
       - 'scripts/compare_installed_skills.py'
+      - 'scripts/validate_collection.py'
       - 'docs/skill-maintenance.md'
       - 'README.md'
       - 'README.zh.md'
@@ -71,20 +71,12 @@ jobs:
 
       - name: Compile Python sources
         run: |
-          python -m py_compile yichen-unified-search/scripts/*.py
-          python -m py_compile yichen-unified-search/tests/*.py
           python -m py_compile yichen-content-archive/scripts/*.py
           python -m py_compile yichen-content-archive/tests/*.py
           python -m py_compile yichen-wechat-reader/scripts/*.py scripts/sync_wechat_reader.py
           python -m py_compile yichen-asr/scripts/*.py
           python -m py_compile yichen-asr/scripts/backends/*.py
           python -m py_compile yichen-asr/tests/*.py
-
-      - name: Run unified-search contracts
-        run: |
-          python -m unittest discover \
-            -s yichen-unified-search/tests \
-            -p 'test_*.py'
 
       - name: Run archive contracts
         run: |
@@ -108,14 +100,14 @@ jobs:
       - name: Check read-only version comparison
         run: python scripts/compare_installed_skills.py --local-root /nonexistent-skills-root
 
-      - name: Run Grok authenticated-fallback policy contracts
+      - name: Run Grok plugin contracts
         run: |
           node --check plugins/yichen-grok-consult/mcp/server.mjs
-          node --test \
-            plugins/yichen-grok-consult/mcp/authenticated-fallback-policy.test.mjs
+          node --test plugins/yichen-grok-consult/mcp/*.test.mjs
+          python -IB -m unittest discover -s plugins/yichen-grok-consult/tests -p 'test_*.py'
 
-      - name: Validate the research Skill family
-        run: python yichen-unified-search/scripts/validate_family.py
+      - name: Validate the catalog, links and handoffs
+        run: python -IB scripts/validate_collection.py
 
       - name: Reject private paths and credential-shaped values
         run: |
@@ -124,7 +116,6 @@ jobs:
           import re
 
           roots = [
-              Path('yichen-unified-search'),
               Path('plugins/yichen-grok-consult'),
               Path('yichen-wechat-reader'),
               Path('yichen-content-archive'),
@@ -138,6 +129,7 @@ jobs:
               Path('THIRD_PARTY_NOTICES.md'),
               Path('scripts/sync_wechat_reader.py'),
               Path('scripts/reader.lock.json'),
+              Path('scripts/validate_collection.py'),
               Path('.github/workflows/research-skills.yml'),
               Path('.github/requirements-research-skills.txt'),
           ]

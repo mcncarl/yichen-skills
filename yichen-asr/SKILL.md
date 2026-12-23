@@ -31,6 +31,7 @@ python3 ~/.agents/skills/yichen-asr/scripts/transcribe.py \
 - `--plan` 离线显示将用的引擎、来源和依赖是否就绪，不转写；`--resume` 对 StepFun 只补未完成分片，对 Whisper 复用完整产物。
 - 产物写在 `--output-dir` 下：StepFun 为 `stepfun_transcript_full.txt`、`stepfun_transcript_by_time.md`、`summary.json` 与分片；Whisper 为 `whisper_transcript_full.txt`、`whisper_transcript_by_time.srt`、`whisper_summary.json`。已有转写或 StepFun 分片时不加 `--resume` 一律拒绝（`output_exists`），避免覆盖和重复计费。
 - stdout 只有一份 JSON（`DONE`、`ASR_PLAN` 或 `ASR_PREFERENCE_SAVED`），`TRANSCRIBE_PLAN`、后端进度和 `REJECTED`/`ERROR` 走 stderr。退出码：0 完成，1 转写失败，2 转写前被拒（含 `missing_dependency` 与安装命令）。
+- [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的 `save --transcribe whisper|stepfun` 会调用 `transcribe.py`，并总是带上用户点名的引擎，不使用已保存的偏好。它从 `YICHEN_ASR_HOME`、同级目录或 `~/.agents`、`~/.claude`、`~/.codex` 的 `skills/yichen-asr` 查找本 Skill。
 - 其他 Skill 的 Python 脚本通过 `asr_engine.py` 调用同一实现（`build_plan`、`check_ready`、`transcribe`、`save_preference`），不要再引用旧 `step-asr` 路径。Whisper 细节见 `references/providers.md`。
 
 ## 时间戳、字幕与粗剪路由

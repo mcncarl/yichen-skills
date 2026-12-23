@@ -1,4 +1,4 @@
 interface:
   display_name: "逸尘内容归档"
-  short_description: "读取归档已知链接，并抓取抖音与小红书内容"
-  default_prompt: "Use $yichen-content-archive to read, download, archive, or explicitly deposit these known URLs without searching for additional content."
+  short_description: "归档抖音、小宇宙、整站和其他网站的公开音视频"
+  default_prompt: "Use $yichen-content-archive to archive this Douyin video, Xiaoyuzhou episode, bounded site or other public media link without searching for more."

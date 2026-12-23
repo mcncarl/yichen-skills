@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 import hashlib
 import http.client
-import importlib.util
 import ipaddress
 import json
 import os
@@ -15,7 +14,6 @@ import shutil
 import signal
 import socket
 import subprocess
-import sys
 import time
 import urllib.error
 import urllib.parse
@@ -27,15 +25,12 @@ from typing import Any
 
 MAX_MEDIA_BYTES = 4 * 1024 * 1024 * 1024
 USER_AGENT = "yichen-content-archive/1.0 (+known public media downloader)"
-X_HOSTS = {
-    "x.com",
-    "www.x.com",
-    "twitter.com",
-    "www.twitter.com",
-    "mobile.twitter.com",
-}
-X_MEDIA_HOSTS = {"video.twimg.com"}
-X_STATUS_ID_RE = re.compile(r"[1-9][0-9]{0,19}")
+# Yichen Research saves these together with the text. Nothing here is requested for them.
+RESEARCH_HOSTS = ("x.com", "twitter.com", "weibo.com", "weibo.cn", "mp.weixin.qq.com")
+USE_RESEARCH = (
+    "X, Weibo and WeChat links are saved by Yichen Research. Install it with "
+    "`npx skills add mcncarl/yichen-research-skill`, then run its `save --media all <link>`."
+)
 GENERIC_FORMAT = "bv*+ba/b"
 # --socket-timeout only bounds each socket wait; these bound the whole yt-dlp run.
 GENERIC_PREFLIGHT_SECONDS = 300
@@ -61,17 +56,6 @@ class KnownMediaError(RuntimeError):
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
-
-
-def load_x_reader() -> Any:
-    path = Path(__file__).with_name("x_known_url.py")
-    spec = importlib.util.spec_from_file_location("known_media_x_reader", path)
-    if spec is None or spec.loader is None:
-        raise KnownMediaError("backend_unavailable", "The public X reader is unavailable.")
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[spec.name] = module
-    spec.loader.exec_module(module)
-    return module
 
 
 def safe_source_url(value: str) -> str:
@@ -306,22 +290,6 @@ def summarize_dns_checks(dns_checks: dict[str, str]) -> str:
     return "not_resolved"
 
 
-def validate_x_media_url(value: str) -> str:
-    parsed = urllib.parse.urlsplit(value)
-    if (
-        parsed.scheme != "https"
-        or (parsed.hostname or "").lower() not in X_MEDIA_HOSTS
-        or parsed.username
-        or parsed.password
-        or parsed.port not in {None, 443}
-    ):
-        raise KnownMediaError(
-            "unsafe_media_url",
-            "The public X response did not contain an approved video CDN URL.",
-        )
-    return value
-
-
 def choose_unique_output_dir(requested: Path) -> Path:
     base = requested.expanduser()
     base.parent.mkdir(parents=True, exist_ok=True)
@@ -337,144 +305,12 @@ def choose_unique_output_dir(requested: Path) -> Path:
     raise KnownMediaError("output_conflict", "Could not allocate a new output directory.")
 
 
-def require_x_source_id(value: Any) -> str:
-    text = value.strip() if isinstance(value, str) else ""
-    if not X_STATUS_ID_RE.fullmatch(text):
-        raise KnownMediaError("invalid_response", "The public X reader returned an invalid post ID.")
-    return text
-
-
-def x_read_failure(x_result: Any) -> KnownMediaError:
-    errors = x_result.get("errors") if isinstance(x_result, dict) else None
-    first = errors[0] if isinstance(errors, list) and errors and isinstance(errors[0], dict) else {}
-    category = first.get("category") if isinstance(first.get("category"), str) else None
-    message = first.get("message") if isinstance(first.get("message"), str) else None
-    return KnownMediaError(
-        category or "x_read_failed",
-        message or "The public X reader could not read this post.",
-    )
-
-
 def sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
-def select_x_videos(content: Any) -> list[dict[str, Any]]:
-    if not isinstance(content, dict):
-        return []
-    media = content.get("media")
-    videos = media.get("videos") if isinstance(media, dict) else None
-    if not isinstance(videos, list):
-        return []
-    selected: list[dict[str, Any]] = []
-    for index, video in enumerate(videos, start=1):
-        if not isinstance(video, dict):
-            continue
-        candidates: list[tuple[int, str]] = []
-        formats = video.get("formats")
-        if isinstance(formats, list):
-            for item in formats:
-                if not isinstance(item, dict) or item.get("container") != "mp4":
-                    continue
-                url = item.get("url")
-                bitrate = item.get("bitrate")
-                if isinstance(url, str):
-                    candidates.append((bitrate if isinstance(bitrate, int) else 0, url))
-        fallback = video.get("url")
-        if isinstance(fallback, str):
-            candidates.append((0, fallback))
-        if not candidates:
-            continue
-        bitrate, media_url = max(candidates, key=lambda item: item[0])
-        selected.append(
-            {
-                "index": index,
-                "id": str(video.get("id") or index),
-                "url": validate_x_media_url(media_url),
-                "bitrate": bitrate or None,
-                "width": video.get("width"),
-                "height": video.get("height"),
-                "duration_seconds": video.get("duration"),
-            }
-        )
-    return selected
-
-
-class XMediaRedirectHandler(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, request: Any, fp: Any, code: int, msg: str, headers: Any, newurl: str) -> Any:
-        validate_x_media_url(newurl)
-        return super().redirect_request(request, fp, code, msg, headers, newurl)
-
-
-def part_path(destination: Path) -> Path:
-    return destination.with_name(f"{destination.name}.part")
-
-
-def parse_content_length(value: str | None) -> int | None:
-    if value is None or not value.strip():
-        return None
-    if not re.fullmatch(r"[0-9]{1,20}", value.strip()):
-        raise KnownMediaError("invalid_response", "X returned an invalid Content-Length.")
-    return int(value.strip())
-
-
-def is_timeout_error(exc: BaseException) -> bool:
-    # Python 3.9: socket.timeout is not a TimeoutError subclass and is raised
-    # unwrapped while waiting for headers or reading the body.
-    reason = exc.reason if isinstance(exc, urllib.error.URLError) else exc
-    return isinstance(reason, (socket.timeout, TimeoutError))
-
-
-def download_x_file(url: str, destination: Path, *, timeout: int) -> None:
-    validate_x_media_url(url)
-    request = urllib.request.Request(
-        url,
-        headers={"Accept": "video/mp4", "User-Agent": USER_AGENT},
-        method="GET",
-    )
-    opener = urllib.request.build_opener(XMediaRedirectHandler())
-    partial = part_path(destination)
-    try:
-        with opener.open(request, timeout=timeout) as response:
-            validate_x_media_url(response.geturl())
-            content_type = response.headers.get_content_type()
-            if content_type not in {"video/mp4", "application/octet-stream"}:
-                raise KnownMediaError("unexpected_media_type", "X returned a non-video response.")
-            expected = parse_content_length(response.headers.get("Content-Length"))
-            if expected is not None and expected > MAX_MEDIA_BYTES:
-                raise KnownMediaError("media_too_large", "The video exceeds the 4 GiB safety limit.")
-            written = 0
-            with partial.open("xb") as handle:
-                while True:
-                    chunk = response.read(1024 * 1024)
-                    if not chunk:
-                        break
-                    written += len(chunk)
-                    if written > MAX_MEDIA_BYTES:
-                        raise KnownMediaError("media_too_large", "The video exceeds the 4 GiB safety limit.")
-                    handle.write(chunk)
-        # http.client returns a short body silently when the peer closes early.
-        if written == 0:
-            raise KnownMediaError("incomplete_download", "X returned an empty video body.")
-        if expected is not None and written != expected:
-            raise KnownMediaError(
-                "incomplete_download",
-                "The X video body did not match its declared Content-Length.",
-            )
-        if destination.exists():
-            raise KnownMediaError("output_conflict", "The destination appeared during download.")
-        partial.rename(destination)
-    except KnownMediaError:
-        raise
-    except (OSError, http.client.HTTPException) as exc:
-        # URLError/HTTPError, socket.timeout and resets are OSError subclasses.
-        if is_timeout_error(exc):
-            raise KnownMediaError("timeout", "The public X video download timed out.") from exc
-        raise KnownMediaError("download_failed", "The public X video download failed.") from exc
 
 
 def find_yt_dlp() -> str:
@@ -758,14 +594,6 @@ def write_json_exclusive(path: Path, payload: dict[str, Any]) -> None:
         handle.write("\n")
 
 
-def is_x_page_url(value: str) -> bool:
-    try:
-        host = (urllib.parse.urlsplit(value.strip()).hostname or "").lower()
-    except ValueError:
-        return False
-    return host in X_HOSTS
-
-
 def file_artifact(path: Path) -> dict[str, Any]:
     return {
         "status": "success",
@@ -773,34 +601,6 @@ def file_artifact(path: Path) -> dict[str, Any]:
         "size": path.stat().st_size,
         "sha256": sha256_file(path),
     }
-
-
-def download_x_video(
-    video: dict[str, Any], selected_dir: Path, source_id: str, *, timeout: int
-) -> dict[str, Any]:
-    destination = selected_dir / f"x-{source_id}-video-{video['index']}.mp4"
-    details = {
-        "bitrate": video["bitrate"],
-        "width": video["width"],
-        "height": video["height"],
-        "duration_seconds": video["duration_seconds"],
-    }
-    try:
-        download_x_file(video["url"], destination, timeout=timeout)
-    except KnownMediaError as exc:
-        partial = part_path(destination)
-        return {
-            "index": video["index"],
-            "status": "failed",
-            "path": None,
-            "size": None,
-            "sha256": None,
-            **details,
-            # Incomplete bytes stay on disk under a .part name; nothing is deleted.
-            "incomplete_path": str(partial) if partial.exists() else None,
-            "error": {"category": exc.category, "message": exc.message},
-        }
-    return {"index": video["index"], **file_artifact(destination), **details}
 
 
 def write_run_metadata(
@@ -859,90 +659,61 @@ def failed_run_error(
     )
 
 
+def is_research_link(value: str) -> bool:
+    try:
+        host = (urllib.parse.urlsplit(value.strip()).hostname or "").lower()
+    except ValueError:
+        return False
+    return any(host == known or host.endswith("." + known) for known in RESEARCH_HOSTS)
+
+
 def run(url: str, *, output_dir: str | None, timeout: int) -> dict[str, Any]:
-    # The X page host is never contacted: the post is read from api.fxtwitter.com and the
-    # video from allowlisted video.twimg.com. Resolving it locally only adds failures, e.g.
-    # fake-IP proxy DNS answers 198.18.0.0/15 for every domain. Other hosts still resolve.
+    if is_research_link(url):
+        raise KnownMediaError("use_yichen_research", USE_RESEARCH)
     dns_checks: dict[str, str] = {}
-    validated = validate_public_https_url(
-        url, resolve_dns=not is_x_page_url(url), dns_checks=dns_checks
-    )
-    parsed = urllib.parse.urlsplit(validated)
-    host = (parsed.hostname or "").lower()
-    if host in X_HOSTS:
-        x_reader = load_x_reader()
-        x_result = x_reader.read_known_url(
-            validated,
-            timeout=timeout,
-            allow_jina_fallback=False,
-        )
-        if not isinstance(x_result, dict) or x_result.get("status") == "failed":
-            # Keep the reader's own category (rate_limited, timeout, not_found, ...).
-            raise x_read_failure(x_result)
-        content = x_result.get("content")
-        videos = select_x_videos(content)
-        if not videos:
-            raise KnownMediaError("no_public_video", "The supplied X post has no anonymously downloadable MP4 video.")
-        input_info = x_result.get("input") if isinstance(x_result.get("input"), dict) else {}
-        source_id = require_x_source_id(content.get("id") or input_info.get("id"))
-        requested = Path(output_dir).expanduser() if output_dir else Path.home() / "Downloads" / f"x-{source_id}"
-        selected_dir = choose_unique_output_dir(requested)
-        artifacts = [
-            download_x_video(video, selected_dir, source_id, timeout=timeout)
-            for video in videos
-        ]
-        metadata, metadata_path = write_run_metadata(
-            selected_dir,
-            validated=validated,
-            source_id=source_id,
-            title=content.get("text"),
-            backend="fxtwitter-public+x-video-cdn",
-            artifacts=artifacts,
-            requested_count=len(videos),
+    validated = validate_public_https_url(url, dns_checks=dns_checks)
+    host = (urllib.parse.urlsplit(validated).hostname or "").lower()
+    preflight = preflight_generic(validated, timeout=timeout)
+    source_id = str(preflight.get("id"))
+    download_info, size_check = bind_generic_formats(preflight, dns_checks)
+    slug = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{host}-{source_id}").strip("-")[:120]
+    requested = Path(output_dir).expanduser() if output_dir else Path.home() / "Downloads" / f"media-{slug}"
+    selected_dir = choose_unique_output_dir(requested)
+    extra: dict[str, Any] = {
+        "size_check": size_check,
+        # doh_verified_behind_fake_ip: local DNS gave only fake-IP answers and
+        # every host was confirmed public via DoH; traffic still used the proxy.
+        "dns_check": summarize_dns_checks(dns_checks),
+        "dns_check_hosts": dict(sorted(dns_checks.items())),
+    }
+    artifacts = []
+    try:
+        paths = download_generic(download_info, selected_dir, timeout=timeout)
+    except KnownMediaError as exc:
+        extra["error"] = {"category": exc.category, "message": exc.message}
+        extra["incomplete_files"] = sorted(
+            path.name for path in selected_dir.iterdir() if path.is_file()
         )
     else:
-        preflight = preflight_generic(validated, timeout=timeout)
-        source_id = str(preflight.get("id"))
-        download_info, size_check = bind_generic_formats(preflight, dns_checks)
-        slug = re.sub(r"[^A-Za-z0-9._-]+", "-", f"{host}-{source_id}").strip("-")[:120]
-        requested = Path(output_dir).expanduser() if output_dir else Path.home() / "Downloads" / f"media-{slug}"
-        selected_dir = choose_unique_output_dir(requested)
-        extra: dict[str, Any] = {
-            "size_check": size_check,
-            # doh_verified_behind_fake_ip: local DNS gave only fake-IP answers and
-            # every host was confirmed public via DoH; traffic still used the proxy.
-            "dns_check": summarize_dns_checks(dns_checks),
-            "dns_check_hosts": dict(sorted(dns_checks.items())),
-        }
-        artifacts = []
-        try:
-            paths = download_generic(download_info, selected_dir, timeout=timeout)
-        except KnownMediaError as exc:
-            extra["error"] = {"category": exc.category, "message": exc.message}
-            extra["incomplete_files"] = sorted(
-                path.name for path in selected_dir.iterdir() if path.is_file()
-            )
-        else:
-            for path in paths:
-                artifact = file_artifact(path)
-                if artifact["size"] > MAX_MEDIA_BYTES:
-                    artifact["status"] = "failed"
-                    artifact["error"] = {
-                        "category": "media_too_large",
-                        "message": "The media exceeds the 4 GiB safety limit.",
-                    }
-                artifacts.append(artifact)
-        metadata, metadata_path = write_run_metadata(
-            selected_dir,
-            validated=validated,
-            source_id=source_id,
-            title=preflight.get("title"),
-            backend="yt-dlp-anonymous-single-url",
-            artifacts=artifacts,
-            requested_count=1,
-            extra=extra,
-        )
-
+        for path in paths:
+            artifact = file_artifact(path)
+            if artifact["size"] > MAX_MEDIA_BYTES:
+                artifact["status"] = "failed"
+                artifact["error"] = {
+                    "category": "media_too_large",
+                    "message": "The media exceeds the 4 GiB safety limit.",
+                }
+            artifacts.append(artifact)
+    metadata, metadata_path = write_run_metadata(
+        selected_dir,
+        validated=validated,
+        source_id=source_id,
+        title=preflight.get("title"),
+        backend="yt-dlp-anonymous-single-url",
+        artifacts=artifacts,
+        requested_count=1,
+        extra=extra,
+    )
     if metadata["status"] == "failed":
         raise failed_run_error(metadata, metadata_path, selected_dir)
     return {**metadata, "output_dir": str(selected_dir), "metadata_path": str(metadata_path)}
