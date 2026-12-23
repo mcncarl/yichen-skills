@@ -2,15 +2,17 @@
 
 English · [中文](./README.zh.md)　|　[Website guides](https://yichen.ai/en/skills/) · [Installation](#installation) · [License](#license)
 
-**9 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. Use [Yichen Research](https://github.com/mcncarl/yichen-research-skill) for social research and comment analysis. This collection includes four optional companions and tools for WeChat, WeCom, QQ, WeChat articles and writing.
+**9 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. For research, start with [Yichen Research](https://github.com/mcncarl/yichen-research-skill). This collection includes four optional companions and tools for WeChat, WeCom, QQ, WeChat articles and writing.
 
 > For personal learning, research and non-commercial personal use. Commercial use requires prior written permission. See the [license](./LICENSE).
 
 ## Choose a skill
 
-### Research social platforms
+### Research
 
-[Yichen Research](https://github.com/mcncarl/yichen-research-skill) is a separate MIT project covering 16 social platforms. It looks up accounts, posts, comments and trends, reads public content from WeChat, X and Weibo, and turns the evidence into a report.
+[Yichen Research](https://github.com/mcncarl/yichen-research-skill) is a separate open-source project under the MIT license. Give it a topic, a brand, a company or an account. It finds real posts and comments on 16 platforms, including TikTok, Reddit, Xiaohongshu and Douyin, looks up market data such as competitor prices, financial reports and industry reports, and writes a research report with links to the original posts. Use it to look for business opportunities, research an investment, get the background on a product, see how people feel about a brand or find topics to write about.
+
+It also looks up accounts and trends, and reads the text of public posts on WeChat, X and Weibo.
 
 ```bash
 npx skills add mcncarl/yichen-research-skill

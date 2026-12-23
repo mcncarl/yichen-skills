@@ -1,6 +1,6 @@
-# Research 配件本地候选版 · 2026-12-23
+# Research 配件 · 2026-12-23
 
-- 本地分支 `local/research-accessories-1223` 基于 `6b53f42`。与 Research 0.19.0 候选版配套，未上线。
+- 与 Research 0.19 配套，已在公开 main。没有建标签和 Release。
 - [四个配件](README.zh.md)分别安装，均附许可和来源说明。个人非商业使用免费，公司经营或客户交付等商用须事先取得书面授权。
 - [内容归档](yichen-content-archive/SKILL.md)仅处理十个平台指定的公开作品。没有整站、小宇宙、任意媒体网址或依赖登录态的下载入口。
 - [收藏导出](yichen-bookmarks-export/SKILL.md)仅在当次授权后导出用户本人的收藏链接。用户另外要求保存时才交给归档，先用 `save --from links.txt --preview` 检查范围。

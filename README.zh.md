@@ -2,15 +2,17 @@
 
 [English](./README.md) · 中文　|　[官网指南](https://yichen.ai/products/skills/) · [安装](#安装) · [使用授权](#使用授权)
 
-逸尘为 Claude Code、Codex 等智能体整理的 **9 个独立 Skill 和 1 个 Codex 插件**。调研社媒、分析评论用 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)。这里提供四个可选配件，以及微信、企微、QQ、公众号和写作工具。
+逸尘为 Claude Code、Codex 等智能体整理的 **9 个独立 Skill 和 1 个 Codex 插件**。做调研，先装 [Yichen Research](https://github.com/mcncarl/yichen-research-skill)。这里提供四个可选配件，以及微信、企微、QQ、公众号和写作工具。
 
 > 仅限个人学习、研究及非商业个人使用。商用须事先取得书面授权，详见 [LICENSE](./LICENSE)。
 
 ## 按任务选择
 
-### 研究社媒
+### 做调研
 
-独立的 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 采用 MIT 许可，覆盖 16 个社媒平台。它能查账号、作品、评论和热榜，读取公众号、X 和微博等公开内容，整理证据并生成报告。
+[Yichen Research](https://github.com/mcncarl/yichen-research-skill) 是一个独立的开源项目，采用 MIT 许可。你给它一个话题、品牌、公司或者账号，它会去小红书、抖音、公众号、TikTok、Reddit 等 16 个平台找真实的帖子和评论，再查竞品价格、公司财报、行业报告这些市场数据，写成一份带原文链接的调研报告。找商业机会、做投资研究、了解一个产品的背景、看品牌舆情、找选题，都能用它。
+
+它还能查账号和热榜，读取公众号、X 和微博等公开内容的正文。
 
 ```bash
 npx skills add mcncarl/yichen-research-skill
