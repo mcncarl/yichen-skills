@@ -10,7 +10,7 @@ from ..posts import Post, addresses, assigned, clean, counts, dig, first_url, pr
 
 NAME = "小红书"
 HOSTS = ("xiaohongshu.com", "rednote.com", "xhslink.com", "xhslink.cn")
-MEDIA = ("xhscdn.com",)
+MEDIA = ("xhscdn.com", "rednotecdn.com")  # the second one serves readers abroad
 REFERER = "https://www.xiaohongshu.com/"
 SHORT = ("xhslink.com", "xhslink.cn")
 GAP = 2.0

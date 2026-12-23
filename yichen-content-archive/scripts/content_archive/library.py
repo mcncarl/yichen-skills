@@ -60,12 +60,23 @@ def _sound(facts: Any) -> Optional[Dict[str, Any]]:
     lists = ("keys", "missing", "collections", "limits", "posts", "content_sha256", "paragraphs")
     if isinstance(facts.get("content_sha256"), str):
         facts = {**facts, "content_sha256": [facts["content_sha256"]]}
-    return {**facts, **{name: facts[name] if isinstance(facts.get(name), str) else None for name in texts},
+    sound = {**facts, **{name: facts[name] if isinstance(facts.get(name), str) else None for name in texts},
             **{name: [one for one in value if isinstance(one, str)] if isinstance(value, list) else [] for name in lists for value in [facts.get(name)]},
             **{name: [one for one in value if isinstance(one, dict) and isinstance(one.get("index"), int) and isinstance(one.get("source"), str)]
                if isinstance(value, list) else [] for name in ("images", "videos") for value in [facts.get(name)]},
             **{name: facts[name] if isinstance(facts.get(name), dict) else None for name in ("transcript", "transcript_gap")},
             **{name: facts[name] if isinstance(facts.get(name), int) else 0 for name in ("tries", "run")}}
+    if silent(sound):  # an earlier version counted silence among the gaps
+        sound["missing"] = [gap for gap in sound["missing"] if gap != "transcript:no_speech"]
+    return sound
+
+
+def silent(facts: Dict[str, Any]) -> bool:
+    """Whether an engine has listened to every video and heard nobody speak. That is an answer, nothing is missing. An
+    earlier version stopped at the first video without speech and did not write down how many it had heard."""
+    gap = facts.get("transcript_gap") or {}
+    heard = gap.get("videos") if isinstance(gap.get("videos"), int) else 1
+    return not facts.get("transcript") and gap.get("reason") == "no_speech" and heard >= len(facts["videos"])
 
 
 def _platforms() -> Any:
@@ -203,7 +214,8 @@ class Library:
             "source": facts.get("source"), "collections": facts.get("collections") or [], "images": sum(
                 bool(row.get("path")) for row in facts.get("images") or []),
             "videos": sum(bool(row.get("path")) for row in facts.get("videos") or []),
-            "transcript": bool(facts.get("transcript")), "missing": facts.get("missing") or [], "path": folder,
+            "transcript": bool(facts.get("transcript")), "no_speech": silent(facts),
+            "missing": facts.get("missing") or [], "path": folder,
         } for folder, facts in self.items.items()]
         return sorted(listed, key=lambda row: (row["published_at"] or row["saved_at"] or "", row["path"]), reverse=True)
 
@@ -235,12 +247,12 @@ def _index(listed: List[Dict[str, Any]], unavailable: List[Dict[str, Any]]) -> s
         lines += ["", f"## {reader.NAME}（{len(group)}）", "", "| 日期 | 作者 | 内容 | 存了什么 |", "| --- | --- | --- | --- |"]
         for row in group:
             kept = [f"{row['images']} 图" if row["images"] else "", "视频" if row["videos"] else "",
-                    "文字稿" if row["transcript"] else "", "有缺失" if row["missing"] else ""]
+                    "文字稿" if row["transcript"] else "没有人声" if row["no_speech"] else "", "有缺失" if row["missing"] else ""]
             lines.append(f"| {local_day(row['published_at']) or ''} | {_cell(row['author'], 20)} "
                          f"| [{_cell(row['title']) or '打开'}]({_link(row['path'])}/content.md) | {'、'.join(k for k in kept if k) or '文字'} |")
     if unavailable:
         lines += ["", "## 打不开的链接", "", "| 平台 | 链接 | 原因 |", "| --- | --- | --- |"]
-        lines += [f"| {_cell(row.get('platform'))} | {_cell(row.get('source'), 400)} | {_cell(row.get('message'))} |"
+        lines += [f"| {getattr(_platforms().get(row.get('platform')), 'NAME', '')} | {_cell(row.get('source'), 400)} | {_cell(row.get('message'))} |"
                   for row in unavailable]
     return "\n".join(lines) + "\n"
 

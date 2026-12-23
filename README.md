@@ -112,7 +112,7 @@ Do not place passwords, cookies, personal data, confidential business informatio
 
 | Feature | Data that leaves your computer | Recipient and boundary |
 |---|---|---|
-| Content Archive | Selected public links and requests for related media | The platform and its media servers. FxTwitter sees which X posts are read. Archiving uses no login. |
+| Content Archive | Selected public links and requests for related media | The platform, its media servers, and the download networks the platform itself hands pictures and videos on to. FxTwitter sees which X posts are read. Archiving uses no login. |
 | Bookmark export | Requests for the authorized platform and scope | Xiaohongshu and Douyin show collections in your signed-in browser. X links come from the local Field Theory index. Syncing with X requires a separate request. |
 | Cloud transcription | The audio file, title and hotwords | The provider you choose. The Volcengine (Doubao) route first uploads the file to your own storage bucket with public read access, so do not use it for sensitive recordings. Local Whisper uploads nothing |
 | Grok search on X | The public query for this request | xAI. Used on its own, the plugin falls back to anonymous FxTwitter only after an explicit quota error. OpenCLI and xreach need separate approval for the current task |

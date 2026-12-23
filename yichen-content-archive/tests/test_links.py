@@ -16,7 +16,7 @@ class IdentifyTests(unittest.TestCase):
             "douyin:7611845735025364265": (
                 "https://www.douyin.com/video/7611845735025364265?previous_page=web", "http://douyin.com/video/7611845735025364265/",
                 "https://www.douyin.com/user/MS4wLjABAAAA?modal_id=7611845735025364265", "https://www.iesdouyin.com/share/video/7611845735025364265/?region=CN",
-                "https://www.douyin.com/note/7611845735025364265"),
+                "https://www.douyin.com/note/7611845735025364265", "https://www.douyin.com/article/7611845735025364265"),
             f"xiaohongshu:{NOTE}": (
                 f"https://www.xiaohongshu.com/explore/{NOTE}?xsec_token=T%3D&xsec_source=pc_collect", f"https://www.xiaohongshu.com/discovery/item/{NOTE}?xsec_token=T",
                 f"https://www.xiaohongshu.com/user/profile/{'a' * 24}/{NOTE.upper()}?xsec_token=T", f"https://www.rednote.com/explore/{NOTE}?xsec_token=T"),

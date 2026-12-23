@@ -26,4 +26,6 @@ Videos are included by default. Use `--media none` for text only. Open `index.md
 
 The optional [yichen-asr](https://github.com/mcncarl/yichen-skills/tree/main/yichen-asr) Skill transcribes speech. Local Whisper incurs no API charges. Using StepFun sends audio to a paid service and requires explicit approval.
 
-This companion does not read browser sessions and stops at verification pages. FxTwitter receives the identifiers of requested X posts. Review source links and private notes before sharing a library.
+Videos from X and Bilibili are stored at up to 720p. Words inside pictures cannot be searched.
+
+This companion does not read browser sessions and stops at verification pages. Platforms hand some pictures and videos on to the download networks of other companies. Only a hand-over by the platform itself is followed, without any identity. FxTwitter receives the identifiers of requested X posts. Review source links and private notes before sharing a library.

@@ -71,7 +71,8 @@ def read(work, session):
     return Post(
         id=code + suffix, url=f"https://www.bilibili.com/video/{code}/" + (f"?p={part}" if part > 1 else ""),
         kind="video", title=title, body=prose(view.get("desc")) or "", author=clean(dig(view, "owner", "name")),
-        published_at=stamp(view.get("pubdate")), videos=[found[0] for found in files], cover=view.get("pic"), notes=notes,
+        published_at=stamp(view.get("pubdate")), videos=[found[0] for found in files], notes=notes,
+        cover=None if str(view.get("pic")).endswith("/transparent.png") else view.get("pic"),  # the first videos have an empty picture
         mirrors={found[0]: found[1:] for found in files},
         duration=int(page.get("duration") or view.get("duration") or 0) or None,
         aliases=[f"av{view['aid']}{suffix}"] if view.get("aid") else [],

@@ -1,4 +1,5 @@
 """X posts, threads and Articles. Contents are invented."""
+import time
 import unittest
 
 from content_archive.files import SaveError
@@ -44,6 +45,17 @@ class XTests(unittest.TestCase):
         self.assertIn("> 引用 @q：\n> 被引用\n> ![](https://pbs.twimg.com/media/q.jpg)\n> https://x.com/q/status/42", post.body)
         self.assertEqual(self.read(x_answer(x_status(poll={"choices": "?"}))).notes, ["article:poll_unreadable"])
 
+    def test_the_best_version_up_to_720p_comes_first(self):
+        def version(size, bitrate):
+            return {"container": "mp4", "url": f"https://video.twimg.com/ext/{size}/v.mp4", "bitrate": bitrate}
+        sizes = [version("3840x2160", 25128000), version("640x360", 832000), version("1920x1080", 10368000), version("1280x720", 2176000)]
+        post = self.read(x_answer(x_status(media={"videos": [{"url": sizes[0]["url"], "formats": sizes}]})))
+        self.assertEqual((post.videos, post.smaller), ([sizes[3]["url"]], {sizes[3]["url"]: [sizes[1]["url"]]}))
+        post = self.read(x_answer(x_status(media={"videos": [{"url": sizes[0]["url"], "formats": [version("5120x2880", 40000000), sizes[0]]}]})))
+        self.assertEqual((post.videos, post.smaller), ([sizes[0]["url"]], {}))  # nothing smaller exists
+        portrait = version("720x1280", 2176000)
+        self.assertEqual(self.read(x_answer(x_status(media={"videos": [{"url": "", "formats": [version("1080x1920", 10368000), portrait]}]}))).videos, [portrait["url"]])
+
     def article(self, blocks, entities=(), media_entities=()):
         return {"title": "长文", "content": {"blocks": blocks, "entityMap": [{"key": k, "value": v} for k, v in entities]}, "media_entities": list(media_entities)}
 
@@ -83,6 +95,24 @@ class XTests(unittest.TestCase):
         self.assertEqual(post.notes, ["article:block:poll", "article:block_invalid", "article:embed:None"])
         self.assertEqual(self.read(x_answer(x_status(article={"title": "空", "content": None}))).notes, ["article:body_missing"])
 
+    def test_less_common_elements_seen_in_real_articles(self):
+        def at(key, length=1):
+            return [{"key": key, "offset": 0, "length": length}]
+        essay = self.article(
+            [{"text": "可读"}, {"type": "atomic", "text": "", "entityRanges": [], "data": {}}, {"type": "atomic", "text": "🏅8,849", "entityRanges": at("1")},
+             {"type": "atomic", "text": " ", "entityRanges": at("2")}, {"text": "help@example.com", "entityRanges": at("3", 16)}, {"type": "atomic", "text": " ", "entityRanges": at("4")}],
+            [("1", {"type": "TWEMOJI", "data": {"url": "https://abs.twimg.com/emoji/v2/svg/1f3c5.svg"}}), ("2", {"type": "LINK", "data": {"url": "https://example.com/bot"}}),
+             ("3", {"type": "LINK", "data": {"url": "mailto:help@example.com"}}), ("4", {"type": "LINK", "data": {"url": "javascript:alert(1)"}})])
+        post = self.read(x_answer(x_status(article=essay)))
+        self.assertEqual(post.body.split("\n\n"), ["可读", "🏅8,849", "[https://example.com/bot](https://example.com/bot)", "help@example.com"])
+        self.assertEqual(post.notes, ["article:embed:LINK"])  # the last one, which leads to no page
+        essay = self.article(
+            [{"text": "写信给我", "entityRanges": at("3", 4)}, {"type": "atomic", "text": "卡片旁边的话", "entityRanges": at("2")}, {"type": "atomic", "text": "", "entityRanges": [], "data": {"kind": "chart"}}],
+            [("2", {"type": "LINK", "data": {"url": "https://example.com/bot"}}), ("3", {"type": "LINK", "data": {"url": "mailto:help@example.com?subject=x"}})])
+        post = self.read(x_answer(x_status(article=essay)))
+        self.assertEqual(post.body.split("\n\n"), ["写信给我（help@example.com）", "[https://example.com/bot](https://example.com/bot)", "卡片旁边的话"])
+        self.assertEqual(post.notes, ["article:embed:None"])  # an element with data that nobody understood
+
     def test_foreign_text_never_becomes_live_html(self):
         shown = TAG.replace("<", "&lt;")
         essay = self.article([{"text": "看 " + TAG}, {"type": "code-block", "text": "```\n" + TAG}])
@@ -95,8 +125,45 @@ class XTests(unittest.TestCase):
                               {"text": "点我", "entityRanges": [{"key": "2", "offset": 0, "length": 2}]}],
                              [("1", {"type": "MARKDOWN", "data": {"markdown": raw}}), ("2", {"type": "LINK", "data": {"url": "javascript:alert(2)"}})])
         body = self.read(x_answer(x_status(article=essay))).body
-        self.assertNotRegex(body, "<script|<iframe|javascript:|data:text")
+        self.assertNotRegex(body, r"<script|<iframe|\]\(\s*javascript:|(?m:^\s*\[c\]:)")
         self.assertIn("[b](https://ok.example)\n```html\n<b>code</b>\n```", body)  # code is shown, never run
+        # A path without a host would point at the reader's own files.
+        raw = "![图一](figure-04.png) ![图二](../../../.ssh/id.png \"x\") [段落](#two) [e]: ../notes.md\n[f]: /etc/hosts\n[g]: https://ok.example\n然后](说明) 完"
+        essay = self.article([{"type": "atomic", "text": " ", "entityRanges": [{"key": "1", "offset": 0, "length": 1}]}], [("1", {"type": "MARKDOWN", "data": {"markdown": raw}})])
+        body = self.read(x_answer(x_status(article=essay))).body
+        self.assertNotRegex(body, r"\]\((?!https?://|#)|(?m:^\[f\]:)")
+        self.assertIn("[g]: https://ok.example", body)
+        self.assertIn("[段落](#two)", body)
+        # It is made harmless, not thrown away. What looks like a link is often none.
+        raw = "正文[^1]。\n[^1]: 数据来自 2025 年年报第 12 页\n[注意]: 先备份再升级\n[doc](<https://example.com/a>) f[i](x)"
+        essay = self.article([{"type": "atomic", "text": " ", "entityRanges": [{"key": "1", "offset": 0, "length": 1}]}], [("1", {"type": "MARKDOWN", "data": {"markdown": raw}})])
+        body = self.read(x_answer(x_status(article=essay))).body
+        for words in ("[^1]: 数据来自 2025 年年报第 12 页", "先备份再升级", "https://example.com/a", "f[i]", "(x)"):
+            self.assertIn(words, body)
+        essay["content"]["entityMap"][0]["value"]["data"]["markdown"] = "[a](\n/etc/hosts)\n> [c]: /etc/hosts\n- [d]: ../x.md\n[e\nf]: ../y.md\n数组[0]: 第一个"
+        body = self.read(x_answer(x_status(article=essay))).body
+        self.assertEqual(body.split("\n"), ["[a]\\(", "/etc/hosts)", "> [c]\\: /etc/hosts", "- [d]\\: ../x.md", "[e", "f]\\: ../y.md", "数组[0]\\: 第一个"])
+        essay["content"]["entityMap"][0]["value"]["data"]["markdown"] = "[^1]: /etc/hosts\n[^2]: https://ok.example\n[^3]: 见 官网"
+        self.assertEqual(self.read(x_answer(x_status(article=essay))).body, "[^1]\\: /etc/hosts\n[^2]: https://ok.example\n[^3]: 见 官网")
+
+    def test_code_ends_where_every_program_sees_its_end(self):
+        """What this program takes for code is left alone, so a reader's program must not see it any other way."""
+        def shown(raw):
+            essay = self.article([{"type": "atomic", "text": " ", "entityRanges": [{"key": "1", "offset": 0, "length": 1}]}], [("1", {"type": "MARKDOWN", "data": {"markdown": raw}})])
+            return self.read(x_answer(x_status(article=essay))).body
+        self.assertEqual(shown("```python title\na[b](c) <b>\n```"), "```python\na[b](c) <b>\n```")
+        self.assertEqual(shown("> ```js\n> h[k](e)\n>  <i>\n> ```\n> 好"), "```js\nh[k](e)\n <i>\n```\n> 好")
+        self.assertEqual(shown("~~~\n```\n<b>\n~~~"), "````\n```\n<b>\n````")
+        self.assertEqual(shown("```\n<b>"), "```\n<b>\n```")  # never closed
+        live = "<img src=x onerror=alert(1)>"
+        for raw in ("> ```\n" + live, "```\n```js\n```\n" + live, "```x```\n" + live, "字\n\n    ```\n" + live, "字\n\n\t```\n" + live, "> > ```\n> a\n" + live,
+                    "```\n> ```\n```\n" + live, "~~~\n```\n~~~\n" + live, "```` \n```\n````\n" + live, "\\`" + live + "`", "`a\nb` " + live + " `c"):
+            with self.subTest(raw=raw[:24]):
+                self.assertIn(live.replace("<", "&lt;"), shown(raw))
+        for raw in ("> " * 5000 + "x", "[^" * 40000, "[^1]:" * 16000, "](<http://" * 20000, "- " * 20000 + "]:", "`" * 30000 + "x"):
+            began = time.monotonic()
+            shown(raw)
+            self.assertLess(time.monotonic() - began, 2, raw[:10])
 
     def test_refusals(self):
         cases = ((page("{}", status=404), "not_found"), (page("{}", status=401), "not_found"), (data({"code": 200, "status": {"type": "tombstone"}}), "not_found"), (page("", status=429), "rate_limited"),

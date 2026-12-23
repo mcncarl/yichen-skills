@@ -26,7 +26,9 @@ python3 scripts/archive.py status
 - [yichen-bookmarks-export](https://github.com/mcncarl/yichen-skills/tree/main/yichen-bookmarks-export) 经授权导出收藏链接。本配件只接收用户提供的链接或文件。仅同意导出时不启动下载。
 - [yichen-asr](https://github.com/mcncarl/yichen-skills/tree/main/yichen-asr) 可以按需转写。装好后加 `--transcribe whisper`，本机转写无 API 费用。带 `--transcribe stepfun` 会把声音交给付费服务，只有明确选用并获准付费时才能调用。
 
-保存时不读取浏览器登录信息。遇到平台验证会暂停。X 链接通过 FxTwitter 读取，该服务会收到帖子标识。分享资料库前检查来源链接中的访问参数和私人笔记。
+X 和 B 站的视频最高存 720P。图片里的字搜不到，图文笔记的内容常常在图上，可以让 AI 打开那几张图看。
+
+保存时不读取浏览器登录信息。遇到平台验证会暂停。平台有时会把图片和视频转给别家的下载网络，归档只跟平台自己给出的转交，不带身份信息。X 链接通过 FxTwitter 读取，该服务会收到帖子标识。分享资料库前检查来源链接中的访问参数和私人笔记。
 
 ## 离线测试
 

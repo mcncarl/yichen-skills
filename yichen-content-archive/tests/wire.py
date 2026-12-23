@@ -13,7 +13,14 @@ from unittest.mock import patch
 from content_archive import cli, net, save
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 64
-MP4 = b"\x00\x00\x00\x18ftypmp42" + b"1" * 4096
+
+
+def box(name, *content):
+    body = b"".join(content)
+    return (len(body) + 8).to_bytes(4, "big") + name + body
+
+
+MP4 = box(b"ftyp", b"mp42" + b"\0" * 12) + box(b"moov", box(b"hdlr", b"vide"), box(b"hdlr", b"soun")) + box(b"mdat", b"1" * 4096)
 
 
 class Answer:

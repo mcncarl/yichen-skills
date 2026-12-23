@@ -38,6 +38,7 @@ class Post:
     images: List[str] = field(default_factory=list)
     videos: List[str] = field(default_factory=list)  # direct MP4 addresses
     mirrors: Dict[str, List[str]] = field(default_factory=dict)  # further addresses of the same file
+    smaller: Dict[str, List[str]] = field(default_factory=dict)  # lighter versions of a video, best first
     cover: Optional[str] = None
     captions: Optional[str] = None  # the platform's own transcript
     duration: Optional[int] = None  # seconds

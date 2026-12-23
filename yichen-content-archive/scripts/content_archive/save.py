@@ -14,7 +14,7 @@ from typing import Any, Callable, Dict, List, NamedTuple, Optional, Set, Tuple
 
 from . import __version__, companions, media
 from .files import SaveError, digest, document, free_name, replace_text, text_digest, with_name
-from .library import Library, local_day
+from .library import Library, local_day, silent
 from .net import TRANSIENT, Session, recorded, retry
 from .posts import Post, Work, headline
 from .readers import READERS, follow, identify, ready
@@ -32,7 +32,7 @@ GAP = 1.0  # seconds between two works of one platform
 GRACE = 60.0  # seconds a running download may exceed the time of the run
 SPARE = 1024 ** 3  # bytes that stay free on the disk
 # Reasons that will not change by asking again. Such links are remembered and skipped.
-FINAL = frozenset({"not_found", "target_mismatch", "deleted_or_unavailable", "link_invalid_or_expired", "account_migrated"})
+FINAL = frozenset({"not_found", "target_mismatch", "deleted_or_unavailable", "link_invalid_or_expired", "account_migrated", "unsupported"})
 # Gaps that another run may fill. The attempts are counted.
 OPEN = TRANSIENT | {"rate_limited", "login_required", "write_failed", "interrupted", "http_error", "host_not_allowed", "out_of_time"}
 # The transcription is not set up. Every later run looks again, but only the user can change it.
@@ -94,8 +94,10 @@ def wordless(facts: Dict[str, Any], wish: Wish) -> bool:
     if words:
         return wish.again and incomplete(facts)
     reason = gap.get("reason")
-    if reason == "no_speech":  # an answer, not a failure. Only another engine may see it differently
-        return wish.again and gap.get("engine") != wish.engine
+    if reason == "no_speech":  # an answer, not a failure. Another engine may see it differently, and a thread may have grown
+        if silent(facts):
+            return wish.again and gap.get("engine") != wish.engine
+        return wish.again or wish.engine == "whisper"
     return (not reason or wish.again or reason in SETUP or (reason in OPEN and facts.get("tries", 0) < TRIES)
             or (reason == "video_too_large" and wish.megabytes > gap.get("megabytes", wish.megabytes))
             or (reason == "out_of_time" and wish.minutes > gap.get("minutes", wish.minutes)))
@@ -113,16 +115,18 @@ def gaps(facts: Dict[str, Any]) -> List[str]:
     for kind in ("images", "videos"):
         reasons = [row["missing"] for row in facts[kind] if row.get("missing", "not_requested") != "not_requested"]
         found += [f"{kind}:{len(reasons)}:{reasons[0]}"] if reasons else []
-    if incomplete(facts):
+    gap = facts.get("transcript_gap") if not facts.get("transcript") and not silent(facts) else None
+    if incomplete(facts) or (gap and gap["reason"] == "no_speech"):
         found.append("transcript:partial")
-    elif facts.get("transcript_gap") and not facts.get("transcript"):
-        found.append("transcript:" + facts["transcript_gap"]["reason"])
+    elif gap:
+        found.append("transcript:" + gap["reason"])
     return found
 
 
 def _mark(url: str) -> str:
     """The part of a file's address that stays while hosts, signatures and sizes change."""
-    return max(re.split(r"[!~]", urllib.parse.urlsplit(url).path)[0].split("/"), key=len)
+    clip = re.search(r"/(?:ext_tw_video|amplify_video)/(\d+)/", url)  # below this number X gives every quality its own name
+    return clip[1] if clip else max(re.split(r"[!~]", urllib.parse.urlsplit(url).path)[0].split("/"), key=len)
 
 
 def _records(old: Dict[str, Any], place: Path, kind: str, urls: List[str], wanted: bool) -> List[Dict[str, Any]]:
@@ -143,10 +147,11 @@ def _records(old: Dict[str, Any], place: Path, kind: str, urls: List[str], wante
         had = [(marks[0], had[0][1], had[0][2])]
     found, used = [], set()
     for index, (url, mark) in enumerate(zip(urls, marks), 1):
-        # Two different files under one mark mean that the mark says nothing. Then a new download is the safe way.
-        same = {path for other, _, path in had if other == mark}
+        # Two different files under one mark mean that the mark says nothing. Then a new download is the safe way. Only the
+        # number of a clip on X is certain. Of several copies the first one will do.
+        same = list(dict.fromkeys(path for other, _, path in had if other == mark))
         alike = {recorded(other) for other, its in zip(urls, marks) if its == mark}
-        path = next(iter(same)) if len(same) == 1 and len(alike) == 1 else None
+        path = same[0] if same and (mark.isdigit() or len(same) == len(alike) == 1) else None
         used.add(path)
         name = f"images/{index:03d}" if kind == "images" else "video" if len(urls) == 1 else f"video-{index}"
         found.append({"index": index, "source": recorded(url), **(
@@ -199,6 +204,12 @@ def store(library: Library, session: Session, platform: str, post: Post, keys: L
     def mirrors(url: str) -> List[str]:
         return [url, *post.mirrors.get(url, [])]
 
+    def sound(row: Dict[str, Any], spare: Path) -> Path:
+        """The video for its words only. How it looks does not matter, so the lightest version comes first."""
+        url = post.videos[row["index"] - 1]
+        return media.save_video(session, reader, [*reversed(post.smaller.get(url, [])), *mirrors(url)],
+                                spare / f"video-{row['index']}.mp4", wish.megabytes, deadline)
+
     def write() -> None:
         if not _write(library, folder, facts, content(post, facts, words)):
             remarks["content_kept"] = True
@@ -212,20 +223,20 @@ def store(library: Library, session: Session, platform: str, post: Post, keys: L
     try:
         if wish.media != "none":
             rows, older = facts["images"][:len(post.images)], facts["images"][len(post.images):]
-            facts["images"] = media.save_images(session, reader, [mirrors(url) for url in post.images], place, rows) + older
-            facts["cover"] = media.save_cover(session, reader, post.cover, place)
+            facts["images"] = media.save_images(session, reader, [mirrors(url) for url in post.images], place, rows, deadline) + older
+            facts["cover"] = media.save_cover(session, reader, post.cover, place, deadline)
         for row, url in zip(facts["videos"], post.videos) if wish.media == "all" else ():
             if not row.get("path"):
                 try:
-                    row["path"] = media.save_video(session, reader, mirrors(url), place / (row["name"] + ".mp4"), wish.megabytes, deadline).name
+                    row["path"] = media.save_video(session, reader, mirrors(url), place / (row["name"] + ".mp4"), wish.megabytes, deadline,
+                                                   post.smaller.get(url, []), settle=facts["tries"] > 1).name  # a hiccup gets a second run
                     del row["missing"], row["name"]  # not before, an interruption must leave its mark
                 except SaveError as exc:
                     row.update(missing=exc.code, **_numbers(exc, wish))
     finally:
         write()
     if listen:
-        remarks.update(speak(library, folder, wish, deadline, lambda row, spare: media.save_video(
-            session, reader, mirrors(post.videos[row["index"] - 1]), spare / f"video-{row['index']}.mp4", wish.megabytes, deadline), down))
+        remarks.update(speak(library, folder, wish, deadline, sound, down))
     _finish(library, folder, before)
     return folder, remarks
 
@@ -235,7 +246,7 @@ def speak(library: Library, folder: str, wish: Wish, deadline: float, fetch: Opt
     """Add the words of every video of a stored work. A video that is not kept is fetched for the moment only. down is what
     an earlier work of this run has already found out about a transcription that is not set up."""
     facts, place, engine = {**library.items[folder], "run": library.run}, library.root / folder, wish.engine or ""
-    texts, record, failed, earlier = [], {}, None, facts.get("transcript")
+    texts, record, failed, earlier, asked = [], {}, None, facts.get("transcript"), False
     try:
         if down:
             raise down
@@ -247,14 +258,24 @@ def speak(library: Library, folder: str, wish: Wish, deadline: float, fetch: Opt
         with tempfile.TemporaryDirectory(dir=place, prefix=".speech-") as spare:
             for row in facts["videos"]:
                 source = place / row["path"] if row.get("path") or fetch is None else fetch(row, Path(spare))
-                text, record = companions.transcribe(source, place, engine, facts.get("title") or facts["id"],
-                                                     "zh" if facts["platform"] in MANDARIN else "", deadline + GRACE - time.monotonic())
-                texts.append(text)
+                if media.mute(source):
+                    continue
+                print("    正在转文字" + (f"，第 {row['index']} 个视频" if len(facts["videos"]) > 1 else ""), file=sys.stderr, flush=True)  # it may take minutes
+                try:
+                    text, record = companions.transcribe(source, place, engine, facts.get("title") or facts["id"],
+                                                         "zh" if facts["platform"] in MANDARIN else "", deadline + GRACE - time.monotonic())
+                    texts.append(text)
+                except SaveError as exc:
+                    if exc.code != "no_speech":  # one video with music says nothing about the next one
+                        raise
+                asked = True
+            if not texts:
+                raise SaveError("no_speech", "没有识别出人声。", started=asked)
     except SaveError as exc:
         failed = exc
-        if exc.code == "out_of_time" and engine != "whisper" and exc.details.get("started"):
-            exc.code = "paid_run_interrupted"
-    facts["transcript_gap"] = {"reason": failed.code, "engine": engine, **_numbers(failed, wish)} if failed and not texts and not earlier else None
+        if exc.code in OPEN | {"video_too_large"} and engine != "whisper" and (asked or exc.details.get("started")):
+            exc.code = "paid_run_interrupted"  # some of it was paid for already
+    facts["transcript_gap"] = {"reason": failed.code, "engine": engine, "videos": len(facts["videos"]), **_numbers(failed, wish)} if failed and not texts and not earlier else None
     text = None
     if texts and not (failed and earlier and len("".join(texts)) <= len(_words(place, facts) or "")):  # half a transcript never replaces a longer one
         words = "\n\n".join(texts)
@@ -263,7 +284,7 @@ def speak(library: Library, folder: str, wish: Wish, deadline: float, fetch: Opt
                                                   **({"partial": failed.code} if failed else {})}, words)
         text = known.split(HEADING)[0].rstrip() + _section(facts, words)
     kept = _write(library, folder, facts, text)
-    paid = engine == "stepfun" and (bool(texts) or bool(failed and failed.details.get("started")))
+    paid = engine == "stepfun" and (asked or bool(failed and failed.details.get("started")))
     return {**({"paid_engine_used": True} if paid else {}), **({} if kept else {"content_kept": True}),
             **({"install": failed.details["install"]} if failed and failed.details.get("install") else {})}
 
@@ -552,7 +573,7 @@ class Run:
         reason = (facts.get("transcript_gap") or {}).get("reason")
         if reason in SETUP and not self.down:
             self.down = SaveError(reason, "转文字的工具没有准备好。", **({"install": remarks["install"]} if remarks.get("install") else {}))
-        row.update(status="incomplete" if facts["missing"] else "saved", title=facts.get("title"), path=folder,
+        row.update(status="incomplete" if facts["missing"] else "saved", title=facts.get("title"), path=folder, **({"speech": "none"} if silent(facts) else {}),
                    **{name: facts[name] for name in ("missing", "limits") if facts.get(name)}, **remarks)
 
     def _existing(self, folder: str, key: str, row: Dict[str, Any]) -> None:
@@ -622,6 +643,8 @@ class Run:
 
         A platform that gave nothing this time rests. After a few such rounds it rests for long, so nobody waits for ever.
         """
+        for session in self.sessions.values():
+            session.close()
         for work, row, exc in self.walls:
             if work.platform in self.good:
                 gone = settled(self._remember(work, exc), recorded(work.url))

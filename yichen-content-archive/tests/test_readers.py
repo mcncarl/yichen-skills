@@ -3,7 +3,7 @@ import json
 import unittest
 
 from content_archive.files import SaveError
-from content_archive.net import Session
+from content_archive.net import Session, allowed
 from content_archive.posts import assigned, clean, count, embedded, headline, prose, spoken, stamp
 from content_archive.readers import READERS, identify
 
@@ -36,6 +36,7 @@ class DouyinTests(ReaderCase):
         item = {"play_addr": {"url_list": ["https://aweme.snssdk.com/play?video_id=v&ratio=720p&line=0"]}}
         post = self.read(DOUYIN, {"iesdouyin.com": douyin(video=item)})
         self.assertEqual(post.mirrors, {post.videos[0]: ["https://aweme.snssdk.com/play?video_id=v&ratio=720p&line=1"]})
+        self.assertEqual(post.smaller, {post.videos[0]: ["https://aweme.snssdk.com/play?video_id=v&ratio=540p&line=0"]})
 
     def test_a_picture_post_keeps_every_picture_and_not_its_background_music(self):
         images = [{"url_list": [f"https://p3-sign.douyinpic.com/{n}.webp", "https://other"]} for n in range(3)]
@@ -46,6 +47,13 @@ class DouyinTests(ReaderCase):
     def test_deleted_blocked_and_changed_pages_are_told_apart(self):
         gone = router({"item_list": [], "filter_list": [{"aweme_id": "7000000000000000001", "filter_reason": "SYSTEM_ITEM_NOT_EXIST"}]})
         self.refuses(DOUYIN, {"iesdouyin.com": gone}, "not_found")
+        for why, code in (("status_self_see", "not_found"), ("status_audit_self_see", "not_found"), (None, "not_found"), ("something_new_low_version", "not_available")):
+            row = router({"item_list": [], "filter_list": [{"aweme_id": "7000000000000000001", "filter_reason": why}]})
+            self.refuses(DOUYIN, {"iesdouyin.com": row}, code)
+        # A living article is filtered out as well, since the public page cannot show it. It must not pass for deleted.
+        article = router({"item_list": [], "filter_list": [{"aweme_id": "7000000000000000001", "filter_reason": "long_article_low_version"}]})
+        for link in (DOUYIN, DOUYIN.replace("video", "article")):
+            self.assertIn("文章", self.refuses(link, {"share/video/7000000000000000001": article}, "unsupported").message)
         self.refuses(DOUYIN, {"iesdouyin.com": page('<script src="https://lf-waf-js.example/obj/waf-jschallenge/out.js"></script>')}, "rate_limited")
         self.refuses(DOUYIN, {"iesdouyin.com": page("<html>something new</html>")}, "unexpected_response")
         self.refuses(DOUYIN, {"iesdouyin.com": douyin(number="7000000000000000002")}, "unexpected_response")
@@ -78,6 +86,9 @@ class XiaohongshuTests(ReaderCase):
         for odd in ("not json", 5, json.dumps({"video": {"subtitles": "none"}})):
             with self.subTest(odd=odd):
                 self.assertIsNone(self.read(self.link, {"/discovery/item/": self.state(video={**video, "mediaV2": odd})}).captions)
+
+    def test_readers_abroad_get_other_servers(self):
+        self.assertTrue(allowed("http://sns-v11.rednotecdn.com/stream/v.mp4", READERS["xiaohongshu"].MEDIA))  # seen from the United States
 
     def test_a_link_without_its_token_is_refused_before_any_request(self):
         self.refuses(f"https://www.xiaohongshu.com/explore/{NOTE}", {}, "share_link_needed")
@@ -176,6 +187,9 @@ class BilibiliTests(ReaderCase):
         post = self.read(self.link + "?p=2", {"view?bvid=": self.view(3), "cid=12&": play})
         self.assertEqual((post.id, post.title, post.notes, post.duration), ("BV1GJ411x7h7-p2", "视频 P2 第2集", ["part:2/3"], 200))
         self.assertEqual(self.read("https://www.bilibili.com/video/av80433022", {"view?aid=80433022": self.view(), "playurl": play}).id, "BV1GJ411x7h7")
+        self.assertEqual(post.cover, "http://i0.hdslb.com/c.jpg")
+        old = self.view(pic="https://i0.hdslb.com/bfs/archive/transparent.png")  # what the first videos have for a cover
+        self.assertIsNone(self.read(self.link, {"view?bvid=": old, "playurl": play}).cover)
 
     def test_a_paid_video_keeps_what_is_public(self):
         post = self.read(self.link, {"view?": self.view(), "playurl": data({"code": -10403, "message": "大会员专享限制"})})

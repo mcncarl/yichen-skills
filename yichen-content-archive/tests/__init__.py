@@ -9,7 +9,8 @@ NETWORK = frozenset({"socket.connect", "socket.getaddrinfo", "socket.gethostbyna
 
 
 def _refuse(event, args):
-    if event in NETWORK:
+    here = args and args[-1][0] == "127.0.0.1" if event == "socket.connect" and isinstance(args[-1], tuple) else event == "socket.getaddrinfo" and args[0] == "127.0.0.1"
+    if event in NETWORK and not here:  # a server that a test runs in this process is no network
         raise AssertionError("a test tried to use the network: " + event)
 
 

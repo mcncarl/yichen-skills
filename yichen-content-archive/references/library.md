@@ -47,6 +47,7 @@ content-archive/
 | 原因 | 意思 |
 | --- | --- |
 | `not_found`、`deleted_or_unavailable`、`link_invalid_or_expired` | 平台明确说已删除、不公开或链接失效 |
+| `videos:1:not_found` | 作品还在，但平台不把这个视频文件给没登录的人。文字和封面照存 |
 | `not_available` | 平台没有给出内容，也没说为什么。多半是删了或不公开，也可能是暂时不放行 |
 | `account_migrated` | 公众号换了主体，新链接在 `migrated_to` 里 |
 | `network_error`、`timeout`、`incomplete_download`、`certificate_error` | 网络问题，再跑一次。总是出现就检查网络、代理和系统时间 |
@@ -64,14 +65,14 @@ content-archive/
 | `share_link_needed` | 小红书链接缺少访问参数，重新复制 |
 | `companion_missing`、`missing_dependency`、`missing_credential` | 转文字的工具没装好或没配好，按 `install` 里的命令安装，没有命令就看 yichen-asr 的说明 |
 | `transcription_failed`、`tool_unavailable` | 转写程序出错或没启动起来 |
-| `no_speech` | 没有识别出人声 |
+| `no_speech` | 没有识别出人声。不算缺失，结果里写成 `"speech": "none"`，目录里写“没有人声” |
 | `write_failed`、`disk_low` | 磁盘写不进或快满了 |
 | `host_not_allowed`、`unexpected_redirect` | 被转到了陌生的服务器，为安全没有下载 |
 | `unexpected_type`、`image_too_large`、`image_limit` | 返回的不是图片或 MP4，单张图超过 30 MB，或超过 300 张 |
 | `target_mismatch`、`parse_failed` | 返回了别的内容，或页面读不懂，没有保存 |
 | `missing_content`、`content_too_short` | 公众号页面里没有正文，或只有几个字 |
 | `members_only` | B 站大会员或充电内容 |
-| `wrong_link_type`、`unsupported`、`unsupported_url`、`invalid_url` | 链接不是单条内容，或平台不支持 |
+| `wrong_link_type`、`unsupported`、`unsupported_url`、`invalid_url` | 链接不是单条内容，或者这个平台、这种内容不登录读不到，例如抖音的“文章” |
 
 开始前就停下时，原因在 `error` 里：`busy` 是另一个任务正在写同一个资料库，`not_an_archive` 是那个文件夹里有别的东西，`no_archive` 是还没有资料库，`no_links` 和 `no_link_file` 是没给链接或文件读不到，`invalid_option` 是选项写错了。
 

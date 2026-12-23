@@ -40,6 +40,15 @@ class FirstRunTests(ArchiveCase):
         self.assertIn(f"[一条测试视频]({out['items'][0]['path']}/content.md) | 视频 |", index)
         self.assertEqual([row["platform"] for row in json.loads((self.library / "index.json").read_text(encoding="utf-8"))["items"]], ["x", "douyin"])
 
+    def test_a_kind_that_cannot_be_read_is_named_in_the_lists_and_not_asked_for_again(self):
+        article = router({"item_list": [], "filter_list": [{"aweme_id": "7000000000000000001", "filter_reason": "long_article_low_version"}]})
+        wire = online(self, {"iesdouyin.com": article})
+        link = DOUYIN.replace("video", "article")
+        for _ in range(2):
+            self.assertEqual(self.save(link, code=1)["counts"], {"links": 1, "unavailable": 1})
+        self.assertEqual(len(wire.seen), 1)
+        self.assertRegex((self.library / "index.md").read_text(encoding="utf-8"), r"打不开的链接[^#]*抖音 \| https://www\.douyin\.com/article/7000000000000000001 \| 这是抖音的“文章”")
+
     def test_no_signature_or_sharer_reaches_the_disk_or_the_report(self):
         online(self, {"v.douyin.com": moved("https://www.iesdouyin.com/share/video/7000000000000000001/?sec_uid=SECRET"), "iesdouyin.com": douyin(), **DOUYIN_MEDIA})
         out = self.save("https://v.douyin.com/iABC/?token=SECRET", "https://www.douyin.com/user/SECRET?token=SECRET")
@@ -141,6 +150,56 @@ class RepeatedRunTests(ArchiveCase):
         self.assertEqual(runs, [True, True, True, False, False])
         self.save(DOUYIN, "--retry")
         self.assertTrue(wire.seen)
+
+    def test_a_video_is_known_again_when_its_best_version_has_another_name(self):
+        def post(size, *names):
+            videos = [{"url": "", "formats": [{"container": "mp4", "bitrate": 2176000, "url": f"https://video.twimg.com/amplify_video/{n}111111111111111111/vid/avc1/{size}/{name}.mp4"}]}
+                      for n, name in enumerate(names, 1)]
+            return x_answer(x_status(media={"photos": [{"url": "https://pbs.twimg.com/media/a.jpg"}], "videos": videos}))
+        online(self, {"fxtwitter": post("1280x720", "NameOfTheFirstFile", "NameOfTheSecondOne"), "video.twimg.com": clip(), "pbs.twimg.com": ConnectionResetError(54, "reset")})
+        row = self.save(X)["items"][0]
+        self.assertEqual(row["missing"], ["images:1:network_error"])
+        wire = online(self, {"fxtwitter": post("1268x720", "AnotherLongFileName", "YetAnotherFileName"), "pbs.twimg.com": picture()})
+        row = self.save(X)["items"][0]
+        self.assertEqual((row["status"], [url for url in wire.urls if "video.twimg" in url]), ("saved", []))
+        self.assertEqual([name for name in self.files(row) if name.endswith(".mp4")], ["video-1.mp4", "video-2.mp4"])
+
+    def test_one_video_is_stored_once_however_often_the_post_shows_it(self):
+        def formats(size, name):
+            return [{"url": "", "formats": [{"container": "mp4", "bitrate": 2176000, "url": f"https://video.twimg.com/amplify_video/1111111111111111111/vid/avc1/{size}/{name}.mp4"}]}]
+        status = x_status(media={"photos": [{"url": "https://pbs.twimg.com/media/a.jpg"}], "videos": formats("1280x720", "FirstFileName")},
+                          quote={"id": "42", "text": "原帖", "author": {"screen_name": "q"}, "media": {"videos": formats("640x360", "SecondFileName")}})
+        online(self, {"fxtwitter": x_answer(status), "video.twimg.com": clip(), "pbs.twimg.com": ConnectionResetError(54, "reset")})
+        row = self.save(X)["items"][0]
+        self.assertEqual([name for name in self.files(row) if name.endswith(".mp4")], ["video.mp4"])
+        # An earlier version kept two copies. Reading the post again must not add a third.
+        folder = self.library / row["path"]
+        facts = json.loads((folder / "metadata.json").read_text(encoding="utf-8"))
+        (folder / "video-2.mp4").write_bytes(MP4)
+        facts["videos"].append({"index": 2, "source": "https://video.twimg.com/amplify_video/1111111111111111111/vid/avc1/1920x1080/OldName.mp4", "path": "video-2.mp4"})
+        (folder / "metadata.json").write_text(json.dumps(facts), encoding="utf-8")
+        for _ in range(3):
+            self.save(X, "--retry")
+            with self.minutes_later(60 * 25):
+                self.save(X, "--retry")
+        self.assertEqual([name for name in self.files(row) if name.endswith(".mp4")], ["video-2.mp4", "video.mp4"])
+
+    def test_a_clear_refusal_leads_to_the_smaller_video_at_once(self):
+        play = "https://aweme.snssdk.com/play?video_id=v&ratio=720p&line=0"
+        item = {"duration": 9000, "play_addr": {"url_list": [play]}, "cover": {"url_list": []}}
+        for refusal in (page("", status=404), page("<html>")):
+            with self.subTest(status=refusal.status):
+                self.library = self.root / f"kept-{refusal.status}"
+                online(self, {"iesdouyin.com": lambda: douyin(video=item), "ratio=720p": refusal, "ratio=540p": clip()})
+                self.assertEqual(self.save(DOUYIN)["counts"], {"links": 1, "saved": 1})
+
+    def test_a_hiccup_is_no_reason_for_a_worse_video_until_it_happens_again(self):
+        play = "https://aweme.snssdk.com/play?video_id=v&ratio=720p&line=0"
+        item = {"duration": 9000, "play_addr": {"url_list": [play]}, "cover": {"url_list": []}}
+        answers = {"iesdouyin.com": lambda: douyin(video=item), "ratio=720p": ConnectionResetError(54, "reset"), "ratio=540p": clip()}
+        online(self, answers)
+        self.assertEqual(self.save(DOUYIN)["items"][0]["missing"], ["videos:1:network_error"])
+        self.assertEqual(self.save(DOUYIN)["counts"], {"links": 1, "saved": 1})
 
     def test_a_too_large_video_waits_for_a_higher_limit(self):
         huge = lambda: clip(Content_Length=str(700 * 1024 ** 2))
