@@ -399,6 +399,8 @@ class WhisperHelperTests(unittest.TestCase):
         )
         self.assertEqual(ENGINE.srt_to_text(srt), ("第一句\nline one line two", 2))
         self.assertEqual(ENGINE.srt_to_text(""), ("", 0))
+        empty = "1\n00:00:00,000 --> 00:00:01,000\n\n\n2\n00:00:01,000 --> 00:00:02,000\n第二句\n"
+        self.assertEqual(ENGINE.srt_to_text(empty), ("第二句", 1))  # Whisper writes empty segments, too
 
 
 class EntryTests(IsolatedTestBase):

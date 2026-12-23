@@ -347,14 +347,13 @@ def srt_to_text(srt: str) -> tuple[str, int]:
     """Return (plain text one segment per line, segment count) from SRT content."""
     lines: list[str] = []
     for block in re.split(r"\r?\n[ \t]*\r?\n", srt.strip()):
-        rows = [row.strip() for row in block.splitlines()]
+        rows = [row.strip() for row in block.splitlines() if row.strip()]
         if rows and rows[0].isdigit():
             rows = rows[1:]
         if rows and "-->" in rows[0]:
             rows = rows[1:]
-        text = " ".join(row for row in rows if row)
-        if text:
-            lines.append(text)
+        if rows:
+            lines.append(" ".join(rows))
     return "\n".join(lines), len(lines)
 
 
