@@ -1,6 +1,6 @@
 ---
 name: yichen-asr
-description: 逸尘自用的唯一音视频转写入口，统一管理 StepFun Step ASR、火山引擎豆包 ASR 与本地 Whisper 三个后端：纯文本转写按参数、已保存的引擎偏好、默认 StepFun 的顺序选择引擎并处理首次选择提示；时间戳、SRT 字幕与口播粗剪转写在 Step 国内站与豆包之间按输出需求、安全边界和可用状态路由；另含转写前体检。适用于本地音频或视频，包括小宇宙、B 站等已下载的音视频、会议录音和长音频重新识别。用户说用 Step 转写、只用 step、stepaudio-2.5-asr、用豆包或火山转写、用本地 Whisper 免费转写、设置转写引擎，或点名 step-asr、volc-asr、yichen-asr 时使用；用户明确指定服务商时不得静默切换。Use when a local audio or video file needs transcription, timestamps or subtitles, or when the user names $yichen-asr, $step-asr or $volc-asr.
+description: 逸尘自用的唯一音视频转写入口，统一管理 StepFun Step ASR、火山引擎豆包 ASR 与本地 Whisper 三个后端：纯文本转写按参数、已保存的引擎偏好、默认 StepFun 的顺序选择引擎并处理首次选择提示；时间戳、SRT 字幕与口播粗剪转写在 Step 国内站与豆包之间按输出需求、安全边界和可用状态路由；另含转写前体检。适用于已下载的音视频、会议录音和长音频重新识别。用户说用 Step 转写、只用 step、stepaudio-2.5-asr、用豆包或火山转写、用本地 Whisper 免费转写、设置转写引擎，或点名 step-asr、volc-asr、yichen-asr 时使用；用户明确指定服务商时不得静默切换。Use when a local audio or video file needs transcription, timestamps or subtitles, or when the user names $yichen-asr, $step-asr or $volc-asr.
 ---
 
 # 逸尘统一 ASR
@@ -26,12 +26,12 @@ python3 ~/.agents/skills/yichen-asr/scripts/transcribe.py \
   --title "标题" --hotwords "AI,Agent"
 ```
 
-- 引擎顺序：`--asr-engine stepfun|whisper` > 偏好文件 > 默认 StepFun（付费）。偏好文件 `~/.config/yichen-asr/preference.json`（键 `asr_engine`）；新文件没有选择时兼容读取旧的 `~/.config/yichen-content-archive/asr-preference.json`（键 `xiaoyuzhou_asr_engine`）。偏好损坏或值无效时以 `invalid_preference` 拒绝，不退回付费引擎。
+- 引擎顺序：`--asr-engine stepfun|whisper` > 偏好文件 > 默认 StepFun（付费）。偏好文件 `~/.config/yichen-asr/preference.json`（键 `asr_engine`）。新文件没有选择时，兼容读取 `~/.config/yichen-content-archive/asr-preference.json` 里的旧版引擎偏好。偏好损坏或值无效时以 `invalid_preference` 拒绝，不退回付费引擎。
 - 输出里出现 `first_use_choice_available: true` 和 `asr_choice_hint` 时，转写前先问用户一次：StepFun（付费、快）还是本地 Whisper（免费、较慢，首次需 `uv tool install mlx-whisper` 并下载模型），再用 `transcribe.py --set-asr-engine stepfun|whisper` 保存。偏好只在显式保存时写入（0600，原子替换，保留其他键）。
 - `--plan` 离线显示将用的引擎、来源和依赖是否就绪，不转写；`--resume` 对 StepFun 只补未完成分片，对 Whisper 复用完整产物。
 - 产物写在 `--output-dir` 下：StepFun 为 `stepfun_transcript_full.txt`、`stepfun_transcript_by_time.md`、`summary.json` 与分片；Whisper 为 `whisper_transcript_full.txt`、`whisper_transcript_by_time.srt`、`whisper_summary.json`。已有转写或 StepFun 分片时不加 `--resume` 一律拒绝（`output_exists`），避免覆盖和重复计费。
 - stdout 只有一份 JSON（`DONE`、`ASR_PLAN` 或 `ASR_PREFERENCE_SAVED`），`TRANSCRIBE_PLAN`、后端进度和 `REJECTED`/`ERROR` 走 stderr。退出码：0 完成，1 转写失败，2 转写前被拒（含 `missing_dependency` 与安装命令）。
-- [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的 `save --transcribe whisper|stepfun` 会调用 `transcribe.py`，并总是带上用户点名的引擎，不使用已保存的偏好。它从 `YICHEN_ASR_HOME`、同级目录或 `~/.agents`、`~/.claude`、`~/.codex` 的 `skills/yichen-asr` 查找本 Skill。
+- [内容归档配件](https://github.com/mcncarl/yichen-skills/tree/main/yichen-content-archive) 的 `archive.py save --transcribe whisper|stepfun` 调用 `transcribe.py`，显式指定引擎，优先于已保存的偏好。若设置了 `YICHEN_ASR_HOME`，只从该目录查找本 Skill。未设置时会检查同级目录和 `~/.agents`、`~/.claude`、`~/.codex` 的 `skills/yichen-asr`。
 - 其他 Skill 的 Python 脚本通过 `asr_engine.py` 调用同一实现（`build_plan`、`check_ready`、`transcribe`、`save_preference`），不要再引用旧 `step-asr` 路径。Whisper 细节见 `references/providers.md`。
 
 ## 时间戳、字幕与粗剪路由
@@ -78,7 +78,7 @@ python3 ~/.agents/skills/yichen-asr/scripts/asr_doctor.py
 
 ## 费用与安全
 
-- 单个文件的明确转写请求可按选定后端执行；批量任务或可能产生显著付费额度时，先说明文件数、总时长和后端，再取得用户确认。批量调用方保留自己的数量门（如小宇宙批量 StepFun 须 `--max-transcribe N`）。
+- 单个文件的明确转写请求可按选定后端执行。批量任务或可能产生显著付费额度时，先说明文件数、总时长和后端，再取得用户确认。批量调用方仍须遵守自己的数量与预算限制。
 - 不输出 Cookie、Token、API Key；长期凭据只存系统钥匙串或用户自己的私有配置，不写入 Skill、脚本、产物、日志或记忆。
 - 不自动充值、购买资源包或开通后付费。
 - 不覆盖既有产物。不得自动删除临时文件；任何清理都要用户明确允许，并且只能移入废纸篓。
@@ -101,4 +101,4 @@ python3 ~/.agents/skills/yichen-asr/scripts/asr_doctor.py
 
 自动改用豆包时，`fallback_from` 写 `{"provider": "step", "reason": "quota_exceeded|auth_failed|step_key_missing", "charged": false}`。
 
-本 Skill 可独立使用，只负责已有本地音视频的 ASR，不负责搜索、下载或归档。
+本 Skill 可独立使用，也可作为 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的可选配件。只负责已有本地音视频的 ASR，不负责搜索、下载或归档。公司内部经营、客户交付等商用须事先取得[书面授权](LICENSE)。本机 Whisper 转写不产生 API 费用。外部引擎和模型仍适用各自的条款，详见[第三方声明](THIRD_PARTY_NOTICES.md)。

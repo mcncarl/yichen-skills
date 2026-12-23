@@ -103,8 +103,8 @@ GPT-led Codex task
 
 ## Attribution
 
-The design was informed by the public workflow in [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search). No source code from that project is vendored here. See the repository-level `THIRD_PARTY_NOTICES.md`.
+The design was informed by the public workflow in [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search). No source code from that project is vendored here. See [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## License
 
-This plugin follows the repository's [Personal Learning and Non-Commercial Use License](../../LICENSE).
+This plugin uses the [Personal Learning and Non-Commercial Use License](LICENSE). Commercial use, including internal business operations, requires prior written permission even when invoked from Yichen Research.

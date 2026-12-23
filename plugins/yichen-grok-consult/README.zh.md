@@ -101,8 +101,8 @@ GPT 主导的 Codex 任务
 
 ## 致谢
 
-隔离调用 Grok Build 的设计参考了公开项目 [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search)。本插件未复制其源码，详情见仓库根目录的 `THIRD_PARTY_NOTICES.md`。
+隔离调用 Grok Build 的设计参考了公开项目 [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search)。本插件未复制其源码，详情见[第三方声明](THIRD_PARTY_NOTICES.md)。
 
 ## 许可
 
-本插件遵循仓库根目录的[个人学习与非商业使用许可](../../LICENSE)。
+本插件遵循[个人学习与非商业使用许可](LICENSE)。用于公司内部经营或其他商用时须事先取得书面授权，通过 Yichen Research 调用时也一样。

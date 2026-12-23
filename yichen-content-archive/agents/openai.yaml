@@ -1,4 +1,4 @@
 interface:
-  display_name: "逸尘内容归档"
-  short_description: "归档抖音、小宇宙、整站和其他网站的公开音视频"
-  default_prompt: "Use $yichen-content-archive to archive this Douyin video, Xiaoyuzhou episode, bounded site or other public media link without searching for more."
+  display_name: "内容归档 · 公开链接存成本地资料库"
+  short_description: "Archive public post links from ten platforms into a searchable local library"
+  default_prompt: "Use $yichen-content-archive to save the links I give you with their images, videos and captions, then tell me what was saved and what is missing."

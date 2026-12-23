@@ -2,15 +2,15 @@
 
 English · [中文](./README.zh.md)　|　[Website guides](https://yichen.ai/en/skills/) · [Installation](#installation) · [License](#license)
 
-**9 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. To search social platforms, organize comments or save public links as Markdown, start with [Yichen Research](https://github.com/mcncarl/yichen-research-skill). This repository holds its optional companions, plus tools for WeChat, WeCom, QQ, WeChat articles and writing.
+**9 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. Use [Yichen Research](https://github.com/mcncarl/yichen-research-skill) for social research and comment analysis. This collection includes four optional companions and tools for WeChat, WeCom, QQ, WeChat articles and writing.
 
 > For personal learning, research and non-commercial personal use. Commercial use requires prior written permission. See the [license](./LICENSE).
 
 ## Choose a skill
 
-### Research social platforms and save originals
+### Research social platforms
 
-Use [Yichen Research](https://github.com/mcncarl/yichen-research-skill), a separate MIT project for 16 platforms. It looks up accounts, posts, comments and trends, finds GitHub projects and Xiaoyuzhou podcasts, and saves public WeChat, X, Xiaohongshu and other links locally with their images and video.
+[Yichen Research](https://github.com/mcncarl/yichen-research-skill) is a separate MIT project covering 16 social platforms. It looks up accounts, posts, comments and trends, reads public content from WeChat, X and Weibo, and turns the evidence into a report.
 
 ```bash
 npx skills add mcncarl/yichen-research-skill
@@ -20,14 +20,14 @@ When public sources fall short, check [supported actions](https://socialbatchapi
 
 ### Companions for Research
 
-These need a login, a browser or a speech model, so they install separately. Research works without them.
+Install any of the four companions separately as needed. Research works without them. The [collection license](./LICENSE) allows free personal, non-commercial use of these companions. Commercial use, including internal business operations and client work, requires prior written permission.
 
 | Task | Install | Result |
 | --- | --- | --- |
-| Save a Douyin video, a Xiaoyuzhou episode, a section of a website, or public media from other sites | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | Local files with an archive manifest. When Xiaohongshu or YouTube cannot be read anonymously, it can use your own login after you agree for that link. |
-| Export your bookmarks | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | Links from Xiaohongshu, Douyin or X after explicit permission for this task. Pass the exported file to Research with `save --input-file`. |
-| Transcribe a recording or video | [`yichen-asr`](./yichen-asr/SKILL.md) | Text, timestamps or subtitles depending on the engine. Supports local Whisper, Doubao and separately configured Step executors. Research calls it for `save --transcribe`. |
-| Search X with your own Grok account | [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.md) plugin | Off by default. It searches only when you ask for Grok by name, and can also give a second opinion. |
+| Save public links in a local library | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | Saves publicly accessible text, images or videos from 10 platforms without logging in. Skips duplicates, fills gaps and searches saved content locally. |
+| Export your bookmarks | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | Exports links from Xiaohongshu, Douyin or X with explicit permission for this task. No automatic downloads. Content Archive can read the list on a separate request. |
+| Transcribe a recording or video | [`yichen-asr`](./yichen-asr/SKILL.md) | Text, timestamps or subtitles depending on the engine. Supports local Whisper, Doubao and separately configured Step executors. Content Archive can invoke Whisper or StepFun on request. |
+| Search X with your own Grok account | [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.md) plugin | Off by default. It searches only when you ask for Grok by name, and can also give a second opinion. Research disables Grok X search in `--commercial` mode. |
 
 ### WeChat, WeCom and QQ
 
@@ -39,7 +39,7 @@ These need a login, a browser or a speech model, so they install separately. Res
 
 ### WeChat article research and archiving
 
-**Read one public WeChat article and save Markdown with images.** Install [`yichen-wechat-reader`](https://github.com/mcncarl/yichen-wechat-reader) or use the [same skill in this collection](./yichen-wechat-reader/README.en.md). You only need one copy. Personal, non-commercial use is free. No login or API key is required. For a batch of links, use `save --input-file` in Research. Neither one enumerates account history.
+**Read one public WeChat article and save Markdown with images.** Install [`yichen-wechat-reader`](https://github.com/mcncarl/yichen-wechat-reader) or use the [same skill in this collection](./yichen-wechat-reader/README.en.md). You only need one copy. Personal, non-commercial use is free. No login or API key is required. For a list of links, use `archive.py save --from links.txt` in [Content Archive](./yichen-content-archive/SKILL.md). Neither one enumerates account history.
 
 ```bash
 npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
@@ -87,8 +87,8 @@ The collection was consolidated in December 2026. Installed copies keep working 
 
 | Earlier entry | Use now |
 | --- | --- |
-| `yichen-unified-search` | [Yichen Research](https://github.com/mcncarl/yichen-research-skill) for social platforms, GitHub and Xiaoyuzhou. Your agent's own search for ordinary web pages. The upstream [`aihot`](https://github.com/KKKKhazix/khazix-skills) skill for AI HOT |
-| WeChat, X, Weibo and Bilibili links in `yichen-content-archive` | `save` in Yichen Research |
+| `yichen-unified-search` | [Yichen Research](https://github.com/mcncarl/yichen-research-skill) for social platforms. Your agent's own search for ordinary web pages. The upstream [`aihot`](https://github.com/KKKKhazix/khazix-skills) skill for AI HOT |
+| Saving originals from WeChat, X, Weibo and Bilibili | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) accepts a public link or a text file of links |
 | `yichen-wechat-mp-batch-exporter` | [`yichen-wechat-reader`](https://github.com/mcncarl/yichen-wechat-reader) for one article, or the [local edition](https://yichen.ai/en/products/skills/wechat-archive/) for account archives |
 | `yichen-web-research` | Yichen Research |
 | `yichen-chatgpt`, `yichen-mac-wechat-dual-open`, `yichen-wecom-operations` | No longer maintained |
@@ -110,9 +110,8 @@ Do not place passwords, cookies, personal data, confidential business informatio
 
 | Feature | Data that leaves your computer | Recipient and boundary |
 |---|---|---|
-| Douyin, Xiaoyuzhou, Xiaohongshu, YouTube and other public media | The public link you provide | The platform itself. Anonymous by default. Using a login needs your consent each time |
-| Bounded site archive | The public site address, scope settings and your Firecrawl key | Firecrawl only. It sets `storeInCache=false` and makes no zero-retention claim |
-| Single web page archive | The public page address | Jina Reader or your own web reading tool |
+| Content Archive | Selected public links and requests for related media | The platform and its media servers. FxTwitter sees which X posts are read. Archiving uses no login. |
+| Bookmark export | Requests for the authorized platform and scope | Xiaohongshu and Douyin show collections in your signed-in browser. X links come from the local Field Theory index. Syncing with X requires a separate request. |
 | Cloud transcription | The audio file, title and hotwords | The provider you choose. The Volcengine (Doubao) route first uploads the file to your own storage bucket with public read access, so do not use it for sensitive recordings. Local Whisper uploads nothing |
 | Grok search on X | The public query for this request | xAI. Used on its own, the plugin falls back to anonymous FxTwitter only after an explicit quota error. OpenCLI and xreach need separate approval for the current task |
 
@@ -172,7 +171,7 @@ The X bookmark route in `yichen-bookmarks-export` calls:
 
 See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for details.
 
-This project is not affiliated with, endorsed by, or sponsored by Firecrawl, YouTube, Google, X, xAI, OpenAI, WeChat, Tencent, QQ, Xiaohongshu, Douyin, Xiaoyuzhou, or Field Theory.
+This project has no affiliation with or endorsement from the platforms and upstream projects mentioned above.
 
 </details>
 

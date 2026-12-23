@@ -1,6 +1,11 @@
 """Offline integrity checks for the published catalog, its links and the handoffs between Skills."""
 import ast
+import json
+import os
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -12,7 +17,7 @@ RETIRED = ("yichen-unified-search", "yichen-web-research", "yichen-chatgpt", "yi
            "yichen-wecom-operations", "yichen-wechat-mp-batch-exporter")
 # Rules that keep each companion inside its own job.
 MEDIA = {
-    "yichen-content-archive": ("known_collection", "登录态只作后备", "先用 Research 的 `save`"),
+    "yichen-content-archive": ("--from", "--preview", "书面授权"),
     "yichen-asr": ("不负责搜索、下载或归档", "不得跨服务商重提", "`YICHEN_ASR_HOME`"),
     "yichen-bookmarks-export": ("当轮授权", "不得下载媒体、正文、字幕或附件", "导出授权不等于下载授权"),
 }
@@ -60,9 +65,58 @@ class Collection(unittest.TestCase):
             self.assertIn(RESEARCH, text, name)
             for path in (ROOT / name).rglob("*.py"):
                 ast.parse(read(path), filename=str(path))
-        contracts = [read(ROOT / name / "references/handoff-contract.md")
-                     for name in ("yichen-content-archive", "yichen-bookmarks-export")]
-        self.assertEqual(*contracts)
+        for folder in (*(ROOT / name for name in MEDIA), PLUGIN):
+            with self.subTest(companion=folder.name):
+                self.assertEqual(read(folder / "LICENSE"), read(ROOT / "LICENSE"))
+                self.assertTrue(read(folder / "THIRD_PARTY_NOTICES.md").strip())
+
+    def test_bookmark_links_can_be_previewed_offline_without_exporting_or_downloading(self):
+        validator = ROOT / "yichen-bookmarks-export/scripts/validate_link_file.py"
+        archive = ROOT / "yichen-content-archive/scripts/archive.py"
+        examples = {
+            "xiaohongshu": "https://www.xiaohongshu.com/explore/0123456789abcdef01234567?xsec_token=sample",
+            "douyin": "https://www.douyin.com/video/7012345678901234567",
+            "x": "https://x.com/example/status/7100000000000000001",
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            library = folder / "library"
+
+            def run(script, *args):
+                env = {key: os.environ[key] for key in ("PATH", "SYSTEMROOT", "WINDIR") if key in os.environ}
+                env.update(HOME=tmp, USERPROFILE=tmp)
+                proc = subprocess.run([sys.executable, "-IB", "-X", "utf8", str(script), *args],
+                                      cwd=tmp, env=env, text=True, encoding="utf-8", capture_output=True, timeout=15)
+                self.assertEqual(proc.returncode, 0, proc.stderr)
+                return json.loads(proc.stdout)
+
+            for platform, url in examples.items():
+                links = folder / (platform + ".txt")
+                links.write_text(url + "\n", encoding="utf-8")
+                with self.subTest(platform=platform):
+                    self.assertEqual(run(validator, "--platform", platform, str(links))["valid"], 1)
+                    result = run(archive, "save", "--from", str(links), "--library", str(library), "--preview")
+                    self.assertEqual(result["mode"], "offline_preview")
+                    self.assertEqual(result["counts"], {"links": 1, "to_do": 1})
+                    self.assertEqual(set(result["platforms"]), {platform})
+            self.assertFalse(library.exists())
+
+    def test_archive_refuses_out_of_scope_requests(self):
+        scripts = ROOT / "yichen-content-archive/scripts"
+        self.assertEqual({p.name for p in scripts.glob("*.py")}, {"archive.py"})
+        self.assertFalse((scripts / "favorites.js").exists())
+        with tempfile.TemporaryDirectory() as tmp:
+            library = Path(tmp) / "library"
+            urls = ["https://example.org/", "https://example.org/movie.mp4",
+                    "https://www.xiaoyuzhoufm.com/episode/123456789012345678901234",
+                    "https://www.youtube.com/watch?v=abcdefghijk",
+                    "https://www.xiaohongshu.com/explore/0123456789abcdef01234567"]
+            cmd = [sys.executable, "-IB", "-X", "utf8", str(scripts / "archive.py"),
+                   "save", "--library", str(library), "--preview", *urls]
+            result = json.loads(subprocess.check_output(cmd, cwd=tmp, timeout=15))
+            self.assertEqual(result["counts"]["unsupported"], len(urls))
+            self.assertEqual(result["platforms"], {})
+            self.assertFalse(library.exists())
 
     def test_local_links_exist(self):
         for doc in ROOT.rglob("*.md"):

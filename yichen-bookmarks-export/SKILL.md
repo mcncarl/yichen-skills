@@ -5,7 +5,7 @@ description: 在用户当轮明确授权后，只读导出其小红书收藏、�
 
 # 私人收藏与书签导出
 
-这是小红书、抖音与 X/Twitter 私人收藏链接导出的唯一入口和执行实现。直接使用本目录中的脚本与参考文件，不调用其他收藏导出 Skill；作为执行本体，不得再次调用 `$yichen-bookmarks-export`，以免形成递归。
+这是 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的独立可选配件，只导出小红书、抖音与 X/Twitter 私人收藏链接。公司内部经营、客户交付等商用须事先取得[书面授权](LICENSE)。直接使用本目录中的脚本与参考文件，不得再次调用 `$yichen-bookmarks-export`，以免形成递归。
 
 ## 当轮授权闸门
 
@@ -22,7 +22,7 @@ description: 在用户当轮明确授权后，只读导出其小红书收藏、�
 1. 保持只读：不点赞、不收藏、不评论、不关注、不发布，不修改平台状态。
 2. 不得执行搜索或发现；不按关键词查收藏，不浏览推荐，不扩展相似账号或候选。
 3. 只导出链接；不得下载媒体、正文、字幕或附件，不调用任何平台下载 Skill。
-4. 不得调用 `$yichen-content-archive` 或任何总路由；用户另行明确要求归档后，只交接链接文件路径。小红书和 X 的链接文件可交给 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的 `save --input-file`，抖音的交给 `$yichen-content-archive`。
+4. 不得调用 `$yichen-content-archive` 或任何总路由。用户另行明确要求归档后，只交接所选平台的链接文件路径。归档配件用 `archive.py save --from` 读取这份清单，只保存公开可读的内容。
 5. 导出授权不等于下载授权。即使同一句话包含“导出并下载”，本 Skill 也只完成链接导出，把归档列为后续独立请求。
 6. 不读取、打印或保存 Cookie、Local Storage、密码、Token 数据库。含敏感查询参数的 URL 只写入用户指定的本地导出文件。
 7. 不覆盖旧导出，不删除文件，不绕过验证码、限流、登录或访问控制。
@@ -37,7 +37,7 @@ description: 在用户当轮明确授权后，只读导出其小红书收藏、�
 
 ## 第三方来源与合规
 
-1. X 路线调用外部 [afar1/fieldtheory-cli](https://github.com/afar1/fieldtheory-cli)；上游采用 MIT License，许可证副本见 [../licenses/afar1-fieldtheory-cli-LICENSE.txt](../licenses/afar1-fieldtheory-cli-LICENSE.txt)。
+1. X 路线调用外部 [afar1/fieldtheory-cli](https://github.com/afar1/fieldtheory-cli)；上游采用 MIT License，许可原文见[第三方声明](THIRD_PARTY_NOTICES.md)。
 2. 本 Skill 不打包 Field Theory 源码、二进制、Cookie、私有 Query ID 或认证数据；这里只调用用户另行安装的 `ft`。
 3. `graphql-only` 是兼容版本的安全约束，不是上游官方版本名称。用户自行修改 Field Theory 时必须保留上游版权和 MIT 许可说明，不得冒充官方发布。
 4. X 内部 GraphQL 与平台 DOM 都是非官方兼容路线，可能变化或触发限制。只处理用户本人有权访问的数据，保持低频，不绕过验证码、访问控制、限流或平台安全措施。

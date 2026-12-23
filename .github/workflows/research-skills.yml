@@ -71,7 +71,7 @@ jobs:
 
       - name: Compile Python sources
         run: |
-          python -m py_compile yichen-content-archive/scripts/*.py
+          python -m compileall -q yichen-content-archive/scripts
           python -m py_compile yichen-content-archive/tests/*.py
           python -m py_compile yichen-wechat-reader/scripts/*.py scripts/sync_wechat_reader.py
           python -m py_compile yichen-asr/scripts/*.py
@@ -80,7 +80,7 @@ jobs:
 
       - name: Run archive contracts
         run: |
-          python -m unittest discover -s yichen-content-archive/tests -p 'test_*.py'
+          python -IB -m unittest discover -s yichen-content-archive/tests -t yichen-content-archive
 
       - name: Install media contract-test runtime
         run: |

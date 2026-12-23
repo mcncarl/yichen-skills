@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 import json
 import re
+import shlex
 import unittest
 from pathlib import Path
 
@@ -8,6 +9,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SKILL = (ROOT / "SKILL.md").read_text(encoding="utf-8")
 ROUTES = json.loads((ROOT / "tests" / "routes.json").read_text(encoding="utf-8"))
+HANDOFF = (ROOT / "references" / "handoff-contract.md").read_text(encoding="utf-8")
+
+
+def example(document, lang):
+    return document.split("```" + lang + "\n", 1)[1].split("\n```", 1)[0]
 
 
 class BookmarksExportContractTest(unittest.TestCase):
@@ -63,18 +69,37 @@ class BookmarksExportContractTest(unittest.TestCase):
             if row["requested_action"] == "search_bookmarks":
                 self.assertEqual(row["decision"], "reject")
 
-    def test_handoff_contract_is_identical(self):
-        sibling = (
-            ROOT.parent
-            / "yichen-content-archive"
-            / "references"
-            / "handoff-contract.md"
-        )
-        self.assertTrue(sibling.is_file())
-        self.assertEqual(
-            (ROOT / "references" / "handoff-contract.md").read_bytes(),
-            sibling.read_bytes(),
-        )
+    def test_handoff_authorizes_only_bookmark_export(self):
+        handoff = json.loads(example(HANDOFF, "json"))
+        self.assertEqual(handoff["handoff_version"], "yichen-content-handoff/v1")
+        self.assertEqual(handoff["producer_skill"], "yichen-bookmarks-export")
+        self.assertEqual(handoff["operation"], "bookmark_export")
+        self.assertEqual(handoff["scope"]["input_kind"], "private_bookmarks")
+        self.assertIs(handoff["scope"]["discovery_performed"], False)
+        self.assertIs(handoff["authorization"]["private_read_authorized_this_turn"], True)
+        self.assertIs(handoff["authorization"]["download_authorized_this_turn"], False)
+        self.assertIs(handoff["authorization"]["authorization_not_transferable"], True)
+        self.assertEqual(handoff["next_step"]["action"], "content_archive_available")
+        self.assertIs(handoff["next_step"]["requires_explicit_user_request"], True)
+        self.assertNotRegex(json.dumps(handoff), r"https?://")
+        self.assertNotIn("bounded_site", HANDOFF)
+        self.assertNotIn("save --input-file", SKILL)
+        summary = json.loads(example(SKILL, "json"))
+        for key in ("producer_skill", "operation", "authorization", "next_step"):
+            self.assertEqual(summary[key], handoff[key])
+        for key, value in summary["scope"].items():
+            self.assertEqual(handoff["scope"][key], value)
+
+    def test_archive_preview_uses_the_exported_link_list(self):
+        handoff = json.loads(example(HANDOFF, "json"))
+        artifact, = handoff["artifacts"]
+        self.assertEqual(artifact["kind"], "url_list")
+        self.assertEqual(artifact["count"], handoff["counts"]["success"])
+        self.assertTrue(artifact["path"].endswith(".txt"))
+        command = example(HANDOFF, "bash")
+        self.assertEqual(shlex.split(command), [
+            "python3", "ARCHIVE_DIR/scripts/archive.py", "save", "--from", artifact["path"], "--preview",
+        ])
 
 
 if __name__ == "__main__":

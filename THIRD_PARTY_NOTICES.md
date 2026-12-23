@@ -4,6 +4,8 @@ Last updated: 2026-12-23
 
 This repository references and adapts ideas/workflows from external projects.
 
+The [Content Archive notices](./yichen-content-archive/THIRD_PARTY_NOTICES.md) include the original MIT license for portions shared with Yichen Research. The [collection license](./LICENSE) governs use of the companion as a whole.
+
 ## 1) wshuyi/x-article-publisher-skill
 
 - Upstream: https://github.com/wshuyi/x-article-publisher-skill

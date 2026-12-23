@@ -8,15 +8,17 @@ A read-only Skill for exporting the user's explicitly authorized Xiaohongshu fav
 - Scrolls to a stable bottom, extracts strict content IDs, deduplicates, and reports accessible counts.
 - Optionally uses a separately installed Field Theory `ft` build marked `graphql-only` for X bookmark sync and local-index export.
 - Validates blanks, duplicates, malformed rows, and small accessibility samples without printing private URLs.
-- Produces a privacy-safe handoff. In a separate request, pass the Xiaohongshu or X file to [Yichen Research](https://github.com/mcncarl/yichen-research-skill) with `save --input-file`, or the Douyin file to `yichen-content-archive`. It never starts a download automatically.
+- Writes the path and counts for each exported link file to a [handoff](references/handoff-contract.md). Downloads never start automatically. If you request archiving separately, [Content Archive](https://github.com/mcncarl/yichen-skills/tree/main/yichen-content-archive) can read the selected text file with `archive.py save --from`. A saved bookmark may no longer be publicly accessible.
 
 ## Safety
+
+This optional companion has a [separate license](LICENSE) from Yichen Research. Commercial use, including internal business operations, requires prior written permission.
 
 Every private collection read requires current-task authorization for the exact platform and scope. The Skill is read-only, does not export browser credentials, does not overwrite existing exports by default, and does not bypass access controls, CAPTCHA, rate limits, or platform security measures.
 
 ## Optional X dependency
 
-The X route calls [afar1/fieldtheory-cli](https://github.com/afar1/fieldtheory-cli) as an external runtime. No Field Theory source, binary, private Query ID, Cookie, credential, or bookmark data is bundled. The required `graphql-only` marker refers to a user-maintained compatibility and safety overlay, not an official upstream release name. See [the local MIT license copy](../licenses/afar1-fieldtheory-cli-LICENSE.txt) and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
+The X route calls [afar1/fieldtheory-cli](https://github.com/afar1/fieldtheory-cli) as an external runtime. No Field Theory source, binary, private Query ID, Cookie, credential, or bookmark data is bundled. The required `graphql-only` marker refers to a user-maintained compatibility and safety overlay, not an official upstream release name. See [the included Field Theory MIT notice](THIRD_PARTY_NOTICES.md).
 
 ## Installation
 
