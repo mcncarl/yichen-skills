@@ -6,7 +6,13 @@ English | [简体中文](./README.zh.md)
 
 This is an unofficial community plugin. It is not affiliated with, endorsed by, or sponsored by xAI, X, or OpenAI.
 
-## What it provides
+## Opt into X search per request
+
+Off by default. “Search X” stays on ordinary sources. Only “Use Grok to search X this time” permits `user_requested_grok=true`. This uses your Grok account quota. Installation, login and failures elsewhere do not grant permission.
+
+For [Yichen Research](https://github.com/mcncarl/yichen-research-skill), the host also sets `research_only=true`. This returns time-filtered candidate URLs without switching providers. Research reads the original posts before citing them. Fallback routes below apply only to standalone search.
+
+## Standalone tools
 
 - `search_x_with_grok`: launches the official Grok Build CLI with native `x_search`. Only explicit account-quota exhaustion can activate anonymous FxTwitter. If that anonymous route fails, OpenCLI and xreach remain disabled unless the caller sets `allow_authenticated_fallback=true` after explicit current-task authorization. The tool extracts public X status URLs, decodes Snowflake timestamps, converts time zones, and filters a rolling window or fixed date.
 - `ask_grok`: asks Grok for an independent answer.
@@ -21,7 +27,7 @@ All four tools use the official Grok Build CLI and account OAuth. OpenCLI and xr
 - Node.js 18 or newer.
 - Official [Grok Build CLI](https://docs.x.ai/build/overview), installed at `~/.grok/bin/grok` or configured through `GROK_CONSULT_CLI`.
 - A valid Grok Build login created with `grok login`.
-- Optional for X fallback only: the sibling `yichen-unified-search` Skill with `fxtwitter_search.py`, plus OpenCLI and xreach. OpenCLI/xreach may use authenticated local X state and are used only when `allow_authenticated_fallback=true` was explicitly authorized for the current task.
+- The anonymous X fallback uses Python 3 and the bundled `scripts/fxtwitter_search.py`. OpenCLI and xreach are optional. OpenCLI/xreach may use authenticated local X state and are used only when `allow_authenticated_fallback=true` was explicitly authorized for the current task.
 
 Official Grok Build installation at the time of publication:
 
@@ -53,7 +59,7 @@ Supported environment variables:
 | `GROK_CONSULT_SEARCH_TIMEOUT_MS` | Native-search timeout, bounded to 10–630 seconds |
 | `GROK_CONSULT_SEARCH_MAX_TURNS` | Native-search turn limit, bounded to 1–60 |
 | `GROK_CONSULT_PYTHON` | Absolute Python executable used by the FxTwitter adapter |
-| `GROK_CONSULT_FXTWITTER_ADAPTER` | Absolute path to `fxtwitter_search.py` if the sibling Skill is installed elsewhere |
+| `GROK_CONSULT_FXTWITTER_ADAPTER` | Optional absolute path overriding the bundled FxTwitter adapter |
 | `GROK_CONSULT_OPENCLI` | Absolute path to OpenCLI |
 | `GROK_CONSULT_XREACH` | Absolute path to xreach |
 | `GROK_CONSULT_LOCAL_READER_TIMEOUT_MS` | Local-reader timeout, bounded to 10–180 seconds |

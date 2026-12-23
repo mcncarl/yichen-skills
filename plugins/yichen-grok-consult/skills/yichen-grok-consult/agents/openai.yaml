@@ -1,7 +1,7 @@
 interface:
   display_name: "Grok Consult"
   short_description: "Ask or search with Grok without switching models"
-  default_prompt: "Use $yichen-grok-consult to ask Grok or search X with official Grok CLI first, falling back only under its documented safety rules."
+  default_prompt: "Use $yichen-grok-consult for an explicit Grok request. Only search X when I request Grok for that search."
 dependencies:
   tools:
     - type: "mcp"
@@ -9,4 +9,4 @@ dependencies:
       description: "Read-only Grok consultation and native public X search through the official Grok CLI, with bounded local X fallbacks"
       transport: "stdio"
 policy:
-  allow_implicit_invocation: true
+  allow_implicit_invocation: false

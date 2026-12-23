@@ -6,7 +6,13 @@
 
 这是非官方社区插件，与 xAI、X、OpenAI 均无隶属、背书或合作关系。
 
-## 提供的工具
+## 按次开启 X 搜索
+
+默认关闭。「搜 X 上的新品讨论」走普通搜索。「这次用 Grok 搜 X 上的新品讨论」才允许传 `user_requested_grok=true`，会用本人 Grok 账号额度。此前安装、登录或其他来源失败均不启用它。
+
+与 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 联用时，宿主按本次授权传 `research_only=true`。此模式只返回时间范围内的候选链接，失败不切换服务。Research 回读原帖后再引用。以下备用路线仅用于插件独立搜索。
+
+## 独立使用时提供的工具
 
 - `search_x_with_grok`：启动官方 Grok Build CLI 的原生 `x_search`。只有明确的账号额度耗尽才能进入匿名 FxTwitter；该匿名路线失败后，调用方还必须在取得当前任务明确授权后传入 `allow_authenticated_fallback=true`，服务器才会放行可能读取本机 X 登录态的 OpenCLI 和 xreach。工具会提取公开 X status URL，还原 Snowflake 编号中的时间，转换时区并按滚动窗口或固定日期过滤。
 - `ask_grok`：让 Grok 独立回答问题。
@@ -21,7 +27,7 @@
 - Node.js 18 或更高版本。
 - 官方 [Grok Build CLI](https://docs.x.ai/build/overview)，默认位于 `~/.grok/bin/grok`，也可通过 `GROK_CONSULT_CLI` 指定。
 - 已执行 `grok login` 并保持有效登录。
-- X 回退可选依赖：同级 `yichen-unified-search` Skill 中的 `fxtwitter_search.py`，以及 OpenCLI、xreach。OpenCLI/xreach 可能使用本机 X 登录态，只有当前任务明确授权且 `allow_authenticated_fallback=true` 时才会使用。
+- 匿名 X 备用搜索使用 Python 3 和插件内置的 `scripts/fxtwitter_search.py`。OpenCLI/xreach 可能使用本机 X 登录态，只有当前任务明确授权且 `allow_authenticated_fallback=true` 时才会使用。
 
 本文发布时，xAI 官方安装方式为：
 
@@ -51,7 +57,7 @@ codex plugin add yichen-grok-consult@yichen-skills
 | `GROK_CONSULT_SEARCH_TIMEOUT_MS` | 原生搜索超时，限制在 10–630 秒 |
 | `GROK_CONSULT_SEARCH_MAX_TURNS` | 原生搜索最大轮数，限制在 1–60 |
 | `GROK_CONSULT_PYTHON` | FxTwitter 适配器使用的 Python 绝对路径 |
-| `GROK_CONSULT_FXTWITTER_ADAPTER` | 同级 Skill 不在默认位置时，指定 `fxtwitter_search.py` 的绝对路径 |
+| `GROK_CONSULT_FXTWITTER_ADAPTER` | 如需覆盖内置适配器，指定替代脚本的绝对路径 |
 | `GROK_CONSULT_OPENCLI` | OpenCLI 绝对路径 |
 | `GROK_CONSULT_XREACH` | xreach 绝对路径 |
 | `GROK_CONSULT_LOCAL_READER_TIMEOUT_MS` | 本地读取器超时，限制在 10–180 秒 |
