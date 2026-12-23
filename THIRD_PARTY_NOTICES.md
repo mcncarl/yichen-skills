@@ -1,6 +1,6 @@
 ﻿# THIRD_PARTY_NOTICES
 
-Last updated: 2026-12-23
+Last updated: 2026-12-24
 
 This repository references and adapts ideas/workflows from external projects.
 
@@ -78,16 +78,7 @@ The [Content Archive notices](./yichen-content-archive/THIRD_PARTY_NOTICES.md) i
 - Upstream: https://github.com/afar1/fieldtheory-cli
 - License: MIT
 - Local license copy: `licenses/afar1-fieldtheory-cli-LICENSE.txt`
-- Usage in this repo (`yichen-bookmarks-export`):
-  - Optional external runtime for syncing X bookmarks and reading the user's local Field Theory index through `ft list --json`.
-  - The Skill requires a compatible build whose version contains `graphql-only` before it will export X links.
-- What was copied:
-  - No Field Theory source code, binary, private Query ID, Cookie, credential, or bookmark data is vendored in this repository.
-  - `export_x_links.py` is an independently implemented URL-only adapter that invokes the separately installed `ft` command.
-- Modification status:
-  - `graphql-only` identifies a user-maintained compatibility and safety overlay, not an official upstream Field Theory release name.
-  - The modified runtime is not distributed in this repository.
-  - Any redistribution of a modified Field Theory build must preserve the upstream MIT copyright and license notice and must not be represented as an official upstream release.
+- Versions of `yichen-bookmarks-export` before 24 December 2026 called a separately installed `ft` command to list X bookmarks. The current version reads the signed-in bookmarks page and no longer uses it. No upstream source, binary or bookmark data was bundled.
 
 ## 9) utelle/SQLite3MultipleCiphers
 
@@ -121,6 +112,6 @@ The [Content Archive notices](./yichen-content-archive/THIRD_PARTY_NOTICES.md) i
 - `yichen-x-article-draft-uploader` references workflow and Markdown parsing ideas from `wshuyi/x-article-publisher-skill`; it stores no real credentials in source control and writes exported X cookies only to a private local file with restricted permissions.
 - The broader skill packaging conventions reference public Claude skill community practices, including JimLiu/baoyu-skills.
 - `yichen-grok-consult` references the public isolation pattern from `sudoHG/codex-grok-search`, but includes an independently implemented MCP server and deterministic verification layer.
-- `yichen-bookmarks-export` calls Field Theory as an optional external runtime; Field Theory remains under its upstream MIT License, while this repository's independently implemented adapter remains under this repository's license.
+- `yichen-bookmarks-export` contains original code only. Its tests run in [Playwright](https://github.com/microsoft/playwright) (Apache-2.0), which is installed separately.
 - `yichen-unified-search` left this repository in December 2026, together with its notices for `KKKKhazix/khazix-skills` and `joeseesun/yt-search-download`. Commits that still contain it keep their own copies of those notices and licenses.
 - Do not remove this file when forking for personal study. It is the attribution record for borrowed ideas, workflows, and license notices.

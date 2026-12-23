@@ -1,147 +1,85 @@
 ---
 name: yichen-bookmarks-export
-description: 在用户当轮明确授权后，只读导出其小红书收藏、抖音收藏或 X/Twitter 书签为本地链接文件；本 Skill 直接完成收藏页滚动、链接提取、去重、数量核验、Field Theory GraphQL-only 导出和抽样验证。用于“导出/备份/同步我的收藏或书签链接”等私人数据导出任务；不得用于公开搜索、收藏内容分析、媒体下载、正文归档、推荐发现或未获当轮授权的私人读取。
+description: 把用户自己的抖音收藏、小红书收藏或 X 书签导出成一份本地链接清单。用户当轮点名平台后，在已登录的浏览器里打开收藏页，往下滚动并记下链接，全程只读。用户说导出我的收藏、备份书签、把收藏夹整理成链接时使用。不下载内容，不搜索，不分析收藏。
 ---
 
-# 私人收藏与书签导出
+# 收藏导出
 
-这是 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的独立可选配件，只导出小红书、抖音与 X/Twitter 私人收藏链接。公司内部经营、客户交付等商用须事先取得[书面授权](LICENSE)。直接使用本目录中的脚本与参考文件，不得再次调用 `$yichen-bookmarks-export`，以免形成递归。
+把用户自己的抖音收藏、小红书收藏或 X 书签整理成一份链接清单，每行一条，存在用户的电脑上。
 
-## 当轮授权闸门
+这是 [Yichen Research](https://github.com/mcncarl/yichen-research-skill) 的独立可选配件。仅限个人非商业使用免费。用于公司内部经营（包括员工和内部 Agent）、客户交付或其他商用，须事先取得[书面授权](LICENSE)。
 
-在读取任何私人收藏前，确认用户当轮明确要求的：
+下面的 `SKILL_DIR` 是本 Skill 的实际目录。
 
-- 平台：小红书、抖音、X 中的具体一个或多个。
-- 范围：当前可访问全量或用户指定的有界范围。
-- 输出目录，或同意创建新的不冲突日期目录。
+## 先看授权
 
-“以前授权过”、浏览器已经登录、本机已有 Cookie/索引或上游交接写过授权，都不能代替当轮授权。用户当轮说“导出我的某平台收藏/书签”，可视为该平台的只读导出授权，但不得扩展到其他平台。
+- 当轮授权：用户这一次点名哪个平台，就只导出哪个。以前导出过、浏览器已经登录，都不算这一次的授权。
+- 用户说“导出我的抖音收藏”就是授权，直接做，不用再问一遍。
+- 导出授权不等于下载授权。本 Skill 只交出链接清单，不得下载媒体、正文、字幕或附件。
 
-## 硬边界
+## 用浏览器工具导出
 
-1. 保持只读：不点赞、不收藏、不评论、不关注、不发布，不修改平台状态。
-2. 不得执行搜索或发现；不按关键词查收藏，不浏览推荐，不扩展相似账号或候选。
-3. 只导出链接；不得下载媒体、正文、字幕或附件，不调用任何平台下载 Skill。
-4. 不得调用 `$yichen-content-archive` 或任何总路由。用户另行明确要求归档后，只交接所选平台的链接文件路径。归档配件用 `archive.py save --from` 读取这份清单，只保存公开可读的内容。
-5. 导出授权不等于下载授权。即使同一句话包含“导出并下载”，本 Skill 也只完成链接导出，把归档列为后续独立请求。
-6. 不读取、打印或保存 Cookie、Local Storage、密码、Token 数据库。含敏感查询参数的 URL 只写入用户指定的本地导出文件。
-7. 不覆盖旧导出，不删除文件，不绕过验证码、限流、登录或访问控制。
+适用于任何能在页面里运行脚本的工具。只用用户平时让你用的那个，没有就走“手动导出”，结果一样。
 
-## 平台路由
+1. 打开收藏页，确认已经登录、收藏已经显示出来。没登录就停下，请用户自己登录。
 
-| 平台 | 收藏链接来源 | 认证方式 | 输出 |
-|---|---|---|---|
-| 小红书 | 已登录 Chrome 的个人主页 → 收藏 → 笔记 | 复用当前 Chrome 页面会话，不导出 Cookie | 保留 `xsec_token` 的完整笔记 URL |
-| 抖音 | 已登录 Chrome 的个人页 → 收藏 → 视频 | 复用当前 Chrome 页面会话，不导出 Cookie | 规范化 `/video/<id>` 与页面实际出现的 `/note/<id>` |
-| X | 本机 Field Theory 读取 Chrome 会话并调用内部 GraphQL Bookmarks | 只接受 GraphQL-only 版本 | `https://x.com/<author>/status/<id>` |
+   | 平台 | 打开 |
+   | --- | --- |
+   | 抖音 | `https://www.douyin.com/user/self?showTab=favorite_collection`，停在“视频”这一栏 |
+   | 小红书 | `https://www.xiaohongshu.com/`，点“我”，再点“收藏”。网址里要有 `tab=fav` |
+   | X | `https://x.com/i/bookmarks`，会自动跳到“历史”页的“书签”栏。只要某个文件夹就先点开它 |
 
-## 第三方来源与合规
+2. 把 `SKILL_DIR/scripts/favorites.js` 的完整内容放到这个页面里运行。它马上返回，之后自己往下滚。有的工具只收函数，就把整段包进 `() => { … }`。
+3. 每隔 10 到 20 秒看一次 `window.__contentArchive` 的 `status`、`count` 和 `message`。这个标签页要一直留在最前面，被别的标签页盖住它就停下来等。所以几个平台要一个一个来。
+4. `status` 不再是 `running` 就结束了，按下表处理。滚到底以后它还会再等半分钟左右，确认没有新的才算完。
 
-1. X 路线调用外部 [afar1/fieldtheory-cli](https://github.com/afar1/fieldtheory-cli)；上游采用 MIT License，许可原文见[第三方声明](THIRD_PARTY_NOTICES.md)。
-2. 本 Skill 不打包 Field Theory 源码、二进制、Cookie、私有 Query ID 或认证数据；这里只调用用户另行安装的 `ft`。
-3. `graphql-only` 是兼容版本的安全约束，不是上游官方版本名称。用户自行修改 Field Theory 时必须保留上游版权和 MIT 许可说明，不得冒充官方发布。
-4. X 内部 GraphQL 与平台 DOM 都是非官方兼容路线，可能变化或触发限制。只处理用户本人有权访问的数据，保持低频，不绕过验证码、访问控制、限流或平台安全措施。
-5. 小红书、抖音、X 与 Field Theory 名称及商标归各自权利人所有；本 Skill 与这些平台或上游均无隶属、授权、背书或合作关系。
+   | `status` | 意思 | 怎么办 |
+   | --- | --- | --- |
+   | `done` | 滚到底了 | 看一眼 `message`，里面有总数和要提醒用户的话。`count` 是 0，多半是没登录 |
+   | `stopped` | 清单不全，或者可能不全 | `message` 里写着原因。处理好以后刷新页面，从第 1 步重来 |
+   | `error` | 没有开始 | 多半是没停在收藏页，看 `message` |
 
-## 执行流程
+5. 浏览器会下载一个文件，例如 `抖音收藏-2026-12-24.txt`。工具拦了下载时，读 `window.__contentArchive.text()`，自己写成新文件，不覆盖旧清单。
 
-### 1. 固化范围与输出
+页面中途跳出登录、滑块或“安全限制”时，停下来请用户自己处理，处理完再从第 1 步重来。不要代填密码，不要读 Cookie，不要替用户过验证，也不要换账号再试。
 
-逐平台记录 `authorized_this_turn=true`。任何未明确列入的平台保持未授权，不做探测、状态检查或计数。
+实测抖音 166 条约半分钟，小红书 34 条一分钟，X 385 条约七分钟。默认最多滚 60 分钟，X 书签超过两三千条时，先在页面里运行 `window.__contentArchiveOptions = {minutes: 180}`，再运行脚本。
 
-用户未指定目录时，创建不冲突的日期目录，例如：
+## 手动导出
 
-```text
-<WORKSPACE>/收藏链接导出-YYYY-MM-DD/
-```
+不用任何工具，用户自己两分钟做完：
 
-每个平台单独输出 `.txt`，同时生成 `export-summary.json` 和 `handoff.json`。不要把私人正文、标题或完整收藏 URL 写入聊天、普通日志或长期记忆。
+1. 在电脑上用 Chrome 或 Edge 打开上面的收藏页，确认已经登录。
+2. 按 F12（Mac 按 ⌥⌘J），切到 Console。第一次粘贴前要先输入 `allow pasting` 再回车。
+3. 复制 `favorites.js` 的完整内容，粘贴，回车。Mac 在终端里运行 `pbcopy < "SKILL_DIR/scripts/favorites.js"` 就能复制，Windows 在 PowerShell 里用 `Get-Content -Raw -Encoding UTF8 "SKILL_DIR/scripts/favorites.js" | Set-Clipboard`。把 `SKILL_DIR` 换成真实路径再给用户。
+4. 右下角出现“已收集 N 条”。别切走这个标签页，等它自己滚到底。想提前停，点一下它。
+5. 清单会下载到“下载”文件夹。
 
-### 2. 导出小红书或抖音
+提醒用户：只粘贴这个文件里的内容。别人发来的代码不要往 Console 里贴。
 
-完整读取并遵守 `$chrome:control-chrome`，只使用用户当前 Chrome。再读取 [references/chrome-collections.md](references/chrome-collections.md)，确认账号、URL 和选中标签。先解析当前 Skill 的实际安装目录为绝对路径 `<SKILL_DIR>`。
+## 告诉用户什么
 
-在已初始化的浏览器控制会话中导入：
+- 导出了几条，文件在哪里，是不是滚到底了。
+- `expected` 是页面上写的总数，只有小红书会写，而且把看不到的笔记也算在内，实测写 49 条，能打开的只有 34 条。和 `count` 对不上时两个数字都说。
+- 不导出的：抖音的音乐、合集和短剧，小红书的专辑和文件。
+- 小红书的链接带访问参数，隔很久会失效。要保存内容就尽快，失效了重新导出一次。
 
-```js
-var bookmarkCollectors = await import("<SKILL_DIR>/scripts/chrome_collectors.mjs");
-```
+清单是用户的私人收藏，不要贴进对话，也不要写进日志或长期记忆。
 
-调用：
+## 清单导出以后
 
-```js
-var result = await bookmarkCollectors.collectXiaohongshuBookmarks(tab);
-// 或
-var result = await bookmarkCollectors.collectDouyinFavorites(tab);
-```
+用户只说导出，到这里就结束。用户这一次也明确要求了下面的事，再接着做：
 
-只有 `result.completed === true` 才能宣称已滚动到稳定底部。使用 `writeUrlFile()` 写入新文件；目标存在时停止并询问，不得静默使用 `overwrite: true`。
+- **把内容存到本地**：把清单交给 [yichen-content-archive](https://github.com/mcncarl/yichen-skills/tree/main/yichen-content-archive)，由它按自己的规则先预览、再保存。它只存不登录也能看到的内容。清单第一行写着来自哪个收藏，存进资料库后就是标签。没装就告诉用户怎么装，由用户决定。
 
-小红书分别报告 `labelCount` 与实际 `count`。抖音分别报告 `typeCounts.video` 与 `typeCounts.note`。
+  ```bash
+  python3 "ARCHIVE_DIR/scripts/archive.py" save --from ~/Downloads/抖音收藏-2026-12-24.txt --preview
+  ```
 
-### 3. 导出 X 书签
+- **分析这些内容**：先说清楚哪些链接会发给哪些平台和服务，用户同意后再用 Yichen Research 读取。
 
-先确认 Field Theory 当前安装仍是 GraphQL-only：
+## 不做的事
 
-```bash
-ft --version
-ft status
-```
-
-只有用户明确要求同步时才运行 `ft sync`；只有明确要求全量回溯时才运行 `ft sync --full`。不要加 `--classify`。
-
-同步后分页导出本地索引：
-
-```bash
-python3 <SKILL_DIR>/scripts/export_x_links.py \
-  --output "/absolute/output/x-bookmarks.txt"
-```
-
-脚本拒绝非 GraphQL-only 的 Field Theory 版本，并在目标文件已存在时停止。
-
-### 4. 校验与抽样
-
-对每个链接文件运行：
-
-```bash
-python3 <SKILL_DIR>/scripts/validate_link_file.py \
-  --platform xiaohongshu "/absolute/output/xiaohongshu-bookmarks.txt"
-```
-
-`--platform` 可选 `xiaohongshu`、`douyin`、`x`。报告有效条数、空行、重复和非法行，但不得回显带敏感参数的完整 URL。
-
-从首、中、末各抽一条，在同一登录态浏览器中打开，确认没有“已删除、内容不存在、无权查看”等错误。抽样成功不代表所有链接永久有效。
-
-### 5. 生成标准交接
-
-读取并遵守 [references/handoff-contract.md](references/handoff-contract.md)。交接固定满足：
-
-```json
-{
-  "producer_skill": "yichen-bookmarks-export",
-  "operation": "bookmark_export",
-  "scope": {"input_kind": "private_bookmarks", "discovery_performed": false},
-  "authorization": {
-    "private_read_authorized_this_turn": true,
-    "download_authorized_this_turn": false,
-    "authorization_not_transferable": true
-  },
-  "next_step": {
-    "action": "content_archive_available",
-    "requires_explicit_user_request": true
-  }
-}
-```
-
-交接只引用导出文件绝对路径，不内嵌 URL，也不自动调用归档 Skill。
-
-## 失败判断
-
-- 小红书标签数大于导出数：报告差值和稳定到底证据，原因保持未定。
-- 抖音滚动高度停止增长：等待规定稳定轮数后结束，并分别报告视频和图文数量。
-- X 返回 Query ID、401/403、429 或结构错误：说明 GraphQL 路线失效或限流，不回退 OAuth、官方付费 API 或手工 Cookie 导出。
-- Chrome 未登录：请用户在当前 Chrome 登录后继续，不切换浏览器绕过认证。
-
-## 最终报告
-
-只报告本轮授权平台、导出数、重复数、非法行数、抽样结果、输出路径和失败原因。若用户还想下载或归档，明确说明需要另行提出请求，不自动开始。
+- 脚本只滚动页面、记下链接，页面自己说加载出错时点一下它的“重试”。不发送数据，不读取登录信息，不点赞，不评论，不关注，不改动收藏。
+- 不搜索收藏，不看推荐，不导出别人的收藏。
+- 不删除文件，不覆盖以前的清单。

@@ -27,7 +27,7 @@ npx skills add mcncarl/yichen-research-skill
 | 想做什么 | 安装 | 交付内容 |
 | --- | --- | --- |
 | 把公开链接存到本地资料库 | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | 按链接保存 10 个平台可公开读取的正文、图片或视频，自动去重、补缺，支持本地检索。无需登录。 |
-| 导出自己的收藏 | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | 经本次明确授权，导出小红书、抖音收藏或 X 书签链接。只导出清单，不自动下载。另行要求归档时，由内容归档配件读取清单。 |
+| 导出自己的收藏 | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | 在你自己登录的浏览器里，把抖音收藏、小红书收藏或 X 书签整理成链接清单。每次都要你点名平台，只读，不下载。要保存内容时，把清单交给内容归档配件。 |
 | 转写录音或视频 | [`yichen-asr`](./yichen-asr/SKILL.md) | 按所选引擎生成文字、时间戳或字幕。支持本地 Whisper、豆包和另配的 Step 执行器。内容归档可按需调用 Whisper 或 StepFun。 |
 | 用自己的 Grok 账号搜 X | [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.zh.md) 插件 | 默认关闭，点名用 Grok 时才搜索。也可以让 Grok 给第二意见。Research 的 `--commercial` 模式禁用 Grok 搜 X。 |
 
@@ -113,7 +113,7 @@ codex plugin add yichen-grok-consult@yichen-skills
 | 功能 | 离开本机的数据 | 接收方与边界 |
 |---|---|---|
 | 内容归档 | 选定的公开链接及对应媒体请求 | 对应平台及其媒体服务器，以及平台自己把图片、视频转交过去的下载网络。X 帖子经过 FxTwitter，它能看到所读取的帖子。归档不使用你的登录态 |
-| 收藏导出 | 仅当次明确授权的平台与范围 | 在你已登录的收藏页读取小红书、抖音链接。X 从本地 Field Theory 索引导出，另行要求同步时才向 X 请求 |
+| 收藏导出 | 你点名的那个收藏页，往下滚动时它自己发出的加载请求 | 抖音、小红书或 X。脚本只记下页面上的链接，自己不发送数据，也不读取登录信息。清单存在你的电脑上 |
 | 云端转写 | 音频文件和标题、热词 | 你选定的 StepFun 或火山引擎。火山引擎（豆包）会先把文件传到你自己的云存储并设为公开可读，敏感录音不要用。本地 Whisper 不上传 |
 | Grok 搜 X | 本次公开检索词 | xAI。单独使用插件且额度明确耗尽时，会改用匿名 FxTwitter。OpenCLI 和 xreach 须针对当前任务另行授权 |
 
@@ -165,11 +165,6 @@ codex plugin add yichen-grok-consult@yichen-skills
 `yichen-grok-consult` 的隔离 Grok Build 搜索设计参考了：
 
 - [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search) — MIT 许可的公开参考；本仓库未复制其源码
-
-`yichen-bookmarks-export` 的 X 书签路线调用：
-
-- [`afar1/fieldtheory-cli`](https://github.com/afar1/fieldtheory-cli) — MIT 许可的可选外部运行时；本仓库未打包 Field Theory 源码或二进制
-- 所要求的 `graphql-only` 标识指用户自行维护的修改版，不是上游官方发布名称；该修改版未在本仓库分发
 
 详细说明见 [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md)。
 

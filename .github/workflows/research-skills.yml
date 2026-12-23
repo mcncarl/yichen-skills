@@ -174,3 +174,27 @@ jobs:
           if findings:
               raise SystemExit('\n'.join(findings))
           PY
+
+  favorites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    steps:
+      - name: Check out repository
+        # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Install the browser
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.59.1
+          npx playwright install --with-deps ${{ matrix.browser == 'chromium' && 'chromium-headless-shell' || matrix.browser }}
+
+      - name: Export bookmarks from imitated pages
+        run: node --test yichen-bookmarks-export/tests/favorites.test.mjs
+        env:
+          BROWSER: ${{ matrix.browser }}

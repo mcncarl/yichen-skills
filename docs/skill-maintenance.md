@@ -25,6 +25,6 @@ python3 scripts/compare_installed_skills.py --local-root "$HOME/.agents/skills"
 - X 文章草稿上传器：公开版本与独立私有 Ailu 集成有不同运行时和信任契约。私有版本号较大不代表可整包公开；不复制私有仓库绑定、签名/来源清单、运行时包或授权数据。公开版只承诺自己的 README 能力。
 - ASR：公开执行器通过环境变量注入配置，本机可以有目录外执行器和钥匙串适配。`yichen-asr` 公开版只随附环境变量配置的豆包执行器 `scripts/backends/volc_asr_transcribe.py`；本机同名文件可以是私有副本，Step 执行器由用户经 `YICHEN_STEP_ASR_SCRIPT`、`YICHEN_STEP_ASR_TIMESTAMPS_SCRIPT` 自行提供，比较结果中该文件为 changed 属预期。检查调用目标后比较，不以 Skill 目录缺文件判定未安装；不迁移个人应用标识、Token 或计费配置。
 - Research 独立采用 MIT 许可，保留 16 个平台的调研、正文读取与分析。内容归档、收藏导出、ASR、Grok 分别安装，商用须事先取得书面授权。同步时保留各目录随附的许可证与来源声明。
-- 收藏导出只交付当次授权范围内的链接清单。用户另行要求保存时，内容归档用 `archive.py save --from` 读取清单，限 10 个平台的公开内容。用 `--preview` 离线检查交接，确认没有把私人链接发给外部服务。
+- 收藏导出只交付当次授权范围内的链接清单，三个平台共用一段 `scripts/favorites.js`。改动后先跑 `tests/favorites.test.mjs`（CI 会用三种浏览器内核各跑一遍），再在真实收藏页上只读核对。用户要求保存时，内容归档用 `archive.py save --from` 读取清单，限 10 个平台的公开内容。用 `--preview` 离线检查交接，确认没有把私人链接发给外部服务。
 - Grok：插件 MCP、授权策略文件与 Skill 入口一起核对；个人 .mcp.json 代理与登录态配置不覆盖。
 - 系统和插件缓存由各自安装机制管理。没有本机独立入口的公开 Skill 不自动安装或删除。

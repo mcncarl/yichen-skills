@@ -27,7 +27,7 @@ Install any of the four companions separately as needed. Research works without 
 | Task | Install | Result |
 | --- | --- | --- |
 | Save public links in a local library | [`yichen-content-archive`](./yichen-content-archive/SKILL.md) | Saves publicly accessible text, images or videos from 10 platforms without logging in. Skips duplicates, fills gaps and searches saved content locally. |
-| Export your bookmarks | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.md) | Exports links from Xiaohongshu, Douyin or X with explicit permission for this task. No automatic downloads. Content Archive can read the list on a separate request. |
+| Export your bookmarks | [`yichen-bookmarks-export`](./yichen-bookmarks-export/README.en.md) | Turns your own Douyin favorites, Xiaohongshu favorites or X bookmarks into a list of links, in the browser you are signed in to. You name the platform each time. Read-only, no downloads. Content Archive can save what the list points to. |
 | Transcribe a recording or video | [`yichen-asr`](./yichen-asr/SKILL.md) | Text, timestamps or subtitles depending on the engine. Supports local Whisper, Doubao and separately configured Step executors. Content Archive can invoke Whisper or StepFun on request. |
 | Search X with your own Grok account | [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.md) plugin | Off by default. It searches only when you ask for Grok by name, and can also give a second opinion. Research disables Grok X search in `--commercial` mode. |
 
@@ -113,7 +113,7 @@ Do not place passwords, cookies, personal data, confidential business informatio
 | Feature | Data that leaves your computer | Recipient and boundary |
 |---|---|---|
 | Content Archive | Selected public links and requests for related media | The platform, its media servers, and the download networks the platform itself hands pictures and videos on to. FxTwitter sees which X posts are read. Archiving uses no login. |
-| Bookmark export | Requests for the authorized platform and scope | Xiaohongshu and Douyin show collections in your signed-in browser. X links come from the local Field Theory index. Syncing with X requires a separate request. |
+| Bookmark export | The requests that the favorites page you named makes itself while it is scrolled | Douyin, Xiaohongshu or X. The script only notes the links on the page. It sends nothing itself and reads no login details. The list stays on your computer. |
 | Cloud transcription | The audio file, title and hotwords | The provider you choose. The Volcengine (Doubao) route first uploads the file to your own storage bucket with public read access, so do not use it for sensitive recordings. Local Whisper uploads nothing |
 | Grok search on X | The public query for this request | xAI. Used on its own, the plugin falls back to anonymous FxTwitter only after an explicit quota error. OpenCLI and xreach need separate approval for the current task |
 
@@ -165,11 +165,6 @@ The WeChat database decryption approach in `yichen-wechat-local-vault` is adapte
 The isolated Grok Build search design in `yichen-grok-consult` was informed by:
 
 - [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search) — MIT-licensed public reference; no source code is vendored here
-
-The X bookmark route in `yichen-bookmarks-export` calls:
-
-- [`afar1/fieldtheory-cli`](https://github.com/afar1/fieldtheory-cli) — MIT-licensed optional external runtime; no Field Theory source or binary is vendored here
-- The required `graphql-only` marker refers to a user-maintained modified build, not an official upstream release name; that build is not distributed by this repository
 
 See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for details.
 

@@ -1,4 +1,4 @@
 interface:
   display_name: "逸尘收藏导出"
-  short_description: "只读导出小红书、抖音与 X 私人收藏链接，不自动下载媒体"
-  default_prompt: "Use $yichen-bookmarks-export to export my explicitly authorized private bookmarks as local link files without downloading media."
+  short_description: "把自己的抖音收藏、小红书收藏或 X 书签导出成链接清单，只读，不下载内容"
+  default_prompt: "Use $yichen-bookmarks-export to export my own Douyin, Xiaohongshu or X bookmarks as a local list of links without downloading anything."

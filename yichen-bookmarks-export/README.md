@@ -1,39 +1,61 @@
-# yichen-bookmarks-export
+# 逸尘收藏导出
 
-A read-only Skill for exporting the user's explicitly authorized Xiaohongshu favorites, Douyin favorites, and X/Twitter bookmarks as validated local URL files.
+[English](README.en.md) · [使用说明](SKILL.md)
 
-## Capabilities
+**把你自己的抖音收藏、小红书收藏或 X 书签，变成一份链接清单。** 清单是普通的文本文件，每行一条链接，存在你自己的电脑上。只记链接，不下载内容。
 
-- Reuses the user's current authenticated Chrome session for Xiaohongshu and Douyin.
-- Scrolls to a stable bottom, extracts strict content IDs, deduplicates, and reports accessible counts.
-- Optionally uses a separately installed Field Theory `ft` build marked `graphql-only` for X bookmark sync and local-index export.
-- Validates blanks, duplicates, malformed rows, and small accessibility samples without printing private URLs.
-- Writes the path and counts for each exported link file to a [handoff](references/handoff-contract.md). Downloads never start automatically. If you request archiving separately, [Content Archive](https://github.com/mcncarl/yichen-skills/tree/main/yichen-content-archive) can read the selected text file with `archive.py save --from`. A saved bookmark may no longer be publicly accessible.
+**个人非商业使用免费。** 公司内部业务、员工或 Agent 的经营性使用、客户交付等商用均须事先取得书面授权。详见[许可协议](LICENSE)和[来源与许可声明](THIRD_PARTY_NOTICES.md)。
 
-## Safety
-
-This optional companion has a [separate license](LICENSE) from Yichen Research. Commercial use, including internal business operations, requires prior written permission.
-
-Every private collection read requires current-task authorization for the exact platform and scope. The Skill is read-only, does not export browser credentials, does not overwrite existing exports by default, and does not bypass access controls, CAPTCHA, rate limits, or platform security measures.
-
-## Optional X dependency
-
-The X route calls [afar1/fieldtheory-cli](https://github.com/afar1/fieldtheory-cli) as an external runtime. No Field Theory source, binary, private Query ID, Cookie, credential, or bookmark data is bundled. The required `graphql-only` marker refers to a user-maintained compatibility and safety overlay, not an official upstream release name. See [the included Field Theory MIT notice](THIRD_PARTY_NOTICES.md).
-
-## Installation
-
-Copy this directory into a Skill path supported by your host:
-
-- `~/.agents/skills/yichen-bookmarks-export/`
-- `~/.claude/skills/yichen-bookmarks-export/`
-- `~/.codex/skills/yichen-bookmarks-export/`
-
-For Xiaohongshu or Douyin, the host must provide the `chrome:control-chrome` capability. For X, install and authenticate a compatible `ft` runtime separately.
-
-## Validation
-
-From the repository root:
+## 安装
 
 ```bash
-python3 yichen-bookmarks-export/tests/test_skill_contract.py
+npx skills add mcncarl/yichen-skills --skill yichen-bookmarks-export
+```
+
+不需要 API Key，也不用再装别的软件。装好后新开一个对话，在浏览器里登录好对应的平台，直接说：
+
+> 导出我的抖音收藏。
+
+> 把我的 X 书签整理成一份链接清单。
+
+## 收藏是怎么导出来的
+
+在你自己已经登录的浏览器里打开收藏页，运行一小段[脚本](scripts/favorites.js)。它把页面往下滚，记下每条作品的链接，滚到底就存成一个文件。Agent 有浏览器工具时可以替你做，没有时自己粘贴一次也行，两分钟左右。步骤见[使用说明](SKILL.md)。
+
+| 平台 | 导出什么 | 实测 |
+| --- | --- | --- |
+| 抖音 | 收藏里的视频、图文和文章 | 166 条，半分钟左右 |
+| 小红书 | 收藏里的笔记 | 34 条，一分钟 |
+| X | 书签，也可以只导出某个文件夹 | 385 条，约七分钟 |
+
+2026-12-24 在真实账号上跑过，并和页面自己的记录、以前的清单逐条核对。平台会改版，哪天导不出来了，请[提一个 Issue](https://github.com/mcncarl/yichen-skills/issues)，不要附上你的收藏链接。
+
+## 常见问题
+
+**会不会影响我的账号？** 脚本只是往下滚动页面，和你自己往下翻一样，不点赞，不取消收藏。平台要求验证时它会停下来，等你自己处理。
+
+**怎么知道导全了没有？** 右下角的提示和文件第二行都会写。滚到底才算完成。中途切走页面、断网或者电脑太卡，都会写明“清单不完整”，刷新页面再运行一次就行。
+
+**为什么比页面上写的少？** 小红书把作者删掉或设成私密的笔记也算进总数。实测写着 49 条，能打开的只有 34 条。
+
+**哪些收藏不导出？** 抖音的音乐、合集和短剧，小红书的专辑和文件。
+
+**想把内容也存下来？** 把清单交给[内容归档](https://github.com/mcncarl/yichen-skills/tree/main/yichen-content-archive)，文字、图片和视频会存成本地资料库。小红书的链接隔很久会失效，导出后尽快存。
+
+## 隐私
+
+- 脚本不发送数据，不读取登录信息，也不改动你的收藏。
+- 清单只存在你的电脑上。让 Agent 代劳时，它可能会读到清单的内容。介意的话就自己粘贴运行。
+- 每次导出都要你点名平台，以前同意过不算。
+
+## 旧版用户
+
+2026 年 12 月 24 日以前的版本只能配合指定的浏览器工具，导出 X 书签还要另装 Field Theory。现在三个平台都用同一段脚本，这些都不需要了。原来的 `handoff.json` 也不再生成，清单开头两行就写着来源、时间、条数和是否完整。
+
+## 离线测试
+
+```bash
+python3 -IB -m unittest discover -s tests
+npm install --no-save playwright && npx playwright install chromium-headless-shell
+node --test tests/favorites.test.mjs
 ```

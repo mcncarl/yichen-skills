@@ -70,14 +70,17 @@ class Collection(unittest.TestCase):
                 self.assertEqual(read(folder / "LICENSE"), read(ROOT / "LICENSE"))
                 self.assertTrue(read(folder / "THIRD_PARTY_NOTICES.md").strip())
 
-    def test_bookmark_links_can_be_previewed_offline_without_exporting_or_downloading(self):
-        validator = ROOT / "yichen-bookmarks-export/scripts/validate_link_file.py"
+    def test_exported_bookmarks_can_be_previewed_offline_without_downloading(self):
+        exporter = ROOT / "yichen-bookmarks-export/scripts"
+        self.assertEqual([p.name for p in exporter.iterdir()], ["favorites.js"])
+        names = re.findall(r'^      name: "([^"]+)"', read(exporter / "favorites.js"), re.M)
         archive = ROOT / "yichen-content-archive/scripts/archive.py"
         examples = {
-            "xiaohongshu": "https://www.xiaohongshu.com/explore/0123456789abcdef01234567?xsec_token=sample",
             "douyin": "https://www.douyin.com/video/7012345678901234567",
+            "xiaohongshu": "https://www.xiaohongshu.com/explore/0123456789abcdef01234567?xsec_token=sample&xsec_source=pc_collect",
             "x": "https://x.com/example/status/7100000000000000001",
         }
+        self.assertEqual(len(names), len(examples))
         with tempfile.TemporaryDirectory() as tmp:
             folder = Path(tmp)
             library = folder / "library"
@@ -90,11 +93,10 @@ class Collection(unittest.TestCase):
                 self.assertEqual(proc.returncode, 0, proc.stderr)
                 return json.loads(proc.stdout)
 
-            for platform, url in examples.items():
-                links = folder / (platform + ".txt")
-                links.write_text(url + "\n", encoding="utf-8")
+            for name, (platform, url) in zip(names, examples.items()):
+                links = folder / f"{name}.txt"
+                links.write_text(f"# collection: {name}\n# exported: 2026-12-24T00:00:00.000Z, 1 links, done\n{url}\n", encoding="utf-8")
                 with self.subTest(platform=platform):
-                    self.assertEqual(run(validator, "--platform", platform, str(links))["valid"], 1)
                     result = run(archive, "save", "--from", str(links), "--library", str(library), "--preview")
                     self.assertEqual(result["mode"], "offline_preview")
                     self.assertEqual(result["counts"], {"links": 1, "to_do": 1})
