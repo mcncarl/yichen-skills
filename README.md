@@ -113,7 +113,7 @@ Do not place passwords, cookies, personal data, confidential business informatio
 | Douyin, Xiaoyuzhou, Xiaohongshu, YouTube and other public media | The public link you provide | The platform itself. Anonymous by default. Using a login needs your consent each time |
 | Bounded site archive | The public site address, scope settings and your Firecrawl key | Firecrawl only. It sets `storeInCache=false` and makes no zero-retention claim |
 | Single web page archive | The public page address | Jina Reader or your own web reading tool |
-| Cloud transcription | The audio file, title and hotwords | The provider you choose, StepFun or Volcengine. Local Whisper uploads nothing |
+| Cloud transcription | The audio file, title and hotwords | The provider you choose. The Volcengine (Doubao) route first uploads the file to your own storage bucket with public read access, so do not use it for sensitive recordings. Local Whisper uploads nothing |
 | Grok search on X | The public query for this request | xAI. Used on its own, the plugin falls back to anonymous FxTwitter only after an explicit quota error. OpenCLI and xreach need separate approval for the current task |
 
 </details>

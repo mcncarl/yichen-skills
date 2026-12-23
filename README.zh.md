@@ -113,7 +113,7 @@ codex plugin add yichen-grok-consult@yichen-skills
 | 抖音、小宇宙、小红书、YouTube 和其他公开媒体 | 你给出的公开链接 | 对应平台。默认匿名，使用登录态须逐次同意 |
 | 整站归档 | 公开站点地址、范围参数和你的 Firecrawl 密钥 | 仅 Firecrawl。设置 `storeInCache=false`，不承诺零数据保留 |
 | 单个网页归档 | 公开网页地址 | Jina Reader 或你的网页读取工具 |
-| 云端转写 | 音频文件和标题、热词 | 你选定的 StepFun 或火山引擎。本地 Whisper 不上传 |
+| 云端转写 | 音频文件和标题、热词 | 你选定的 StepFun 或火山引擎。火山引擎（豆包）会先把文件传到你自己的云存储并设为公开可读，敏感录音不要用。本地 Whisper 不上传 |
 | Grok 搜 X | 本次公开检索词 | xAI。单独使用插件且额度明确耗尽时，会改用匿名 FxTwitter。OpenCLI 和 xreach 须针对当前任务另行授权 |
 
 </details>
