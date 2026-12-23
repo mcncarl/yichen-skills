@@ -2,7 +2,7 @@
 
 [English](./README.md) · 中文　|　[官网指南](https://yichen.ai/products/skills/) · [安装](#安装) · [使用授权](#使用授权)
 
-逸尘为 Claude Code、Codex 等智能体整理的 **13 个独立 Skill 和 1 个 Codex 插件**。按任务选一个入口就能开始。只有关键词时用[统一搜索](./yichen-unified-search/README.zh.md)，已有文章或视频链接时用[内容归档](./yichen-content-archive/SKILL.md)。
+逸尘为 Claude Code、Codex 等智能体整理的 **10 个独立 Skill 和 1 个 Codex 插件**。按任务选一个入口就能开始。只有关键词时用[统一搜索](./yichen-unified-search/README.zh.md)，已有文章或视频链接时用[内容归档](./yichen-content-archive/SKILL.md)。
 
 > 仅限个人学习、研究及非商业个人使用。商用须事先取得书面授权，详见 [LICENSE](./LICENSE)。
 
@@ -25,8 +25,6 @@
 | --- | --- | --- |
 | 查自己的聊天、收藏和朋友圈 | [`yichen-wechat-local-vault`](./yichen-wechat-local-vault/README.md) | 只处理已同步到电脑的本地数据。支持 macOS 和 [Windows](./yichen-wechat-local-vault/references/windows-live.md)，也可读取[离线快照](./yichen-wechat-local-vault/references/windows-snapshot.md)。 |
 | 查企微历史消息和附件 | [`yichen-wecom-local-vault`](./yichen-wecom-local-vault/SKILL.md) | 在 macOS 上只读查询获授权的企业微信 5.x 本地快照。 |
-| 管理企微文档、待办和会议 | [`yichen-wecom-operations`](./yichen-wecom-operations/README.md) | 使用企业已授权的官方 CLI。写入前核对目标和权限，不发送消息。 |
-| 在 Mac 上准备第二个微信副本 | [`yichen-mac-wechat-dual-open`](./yichen-mac-wechat-dual-open/SKILL.md) | 用户自行打开副本。Agent 不启动或操控微信。 |
 | 检索本地 QQ 聊天记录 | [`yichen-qq-local-vault`](./yichen-qq-local-vault/README.md) | 只读处理 macOS 新版 QQ（NTQQ）的本地数据。 |
 
 ### 公众号文章调研与归档
@@ -37,7 +35,7 @@
 npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
 ```
 
-手上已有历史 JSON 时，仍可[离线统计发布批次、文章和原创数](./yichen-wechat-mp-batch-exporter/README.md#处理已导出的历史清单)。需要按账号整理或接入程序时，可按下面的使用场景选择。
+需要按账号整理或接入程序时，可按下面的使用场景选择。
 
 | 批量使用方式 | 适合谁 | 下一步 |
 | --- | --- | --- |
@@ -52,7 +50,6 @@ npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
 | --- | --- | --- |
 | 把 Markdown 长文存为 X Articles 草稿 | [`x-article-draft-uploader`](./yichen-x-article-draft-uploader/README.md) | 支持封面、正文图和表格。只保存草稿，不发布。请按子目录说明安装固定版本。 |
 | 搭建多个智能体共用的本地记忆库 | [`yichen-agent-memory`](./yichen-agent-memory/SKILL.md) | 通过 [Mote](https://github.com/mcncarl/Mote) 管理 Markdown 原文与检索索引。 |
-| ChatGPT 网页调研与代码协作 | [`yichen-chatgpt`](./yichen-chatgpt/README.md) | 用 ChatGPT Pro 做联网调研、设计方案或审查代码。纯调研无需代码通道。审查需自行配置[只读运行环境](./yichen-chatgpt/references/setup.md)，由 Codex 修改和测试代码。 |
 
 ## 安装
 
@@ -79,7 +76,7 @@ codex plugin add yichen-grok-consult@yichen-skills
 
 - 公共检索、个人收藏、外部上传和写入各自需要相应权限。不要绕过验证码、访问控制或平台限额。使用者需自行遵守对应服务的条款、隐私政策和当地法规。
 - 搜索词与选定的公开链接会传给对应服务。使用云端转写前确认音视频可以上传，处理敏感录音可选择[本地 Whisper](./yichen-asr/references/providers.md)。
-- Grok 请求会发给 xAI。Codex 与 ChatGPT 协作所需的私有运行环境、账号配置和会话数据不随仓库分发。
+- Grok 请求会发给 xAI。
 
 <details>
 <summary>展开查看各个搜索服务接收的数据</summary>
@@ -144,11 +141,6 @@ codex plugin add yichen-grok-consult@yichen-skills
   - 许可：MIT
   - 具体参考：frida hook `CCKeyDerivationPBKDF` 密钥提取方法和 SQLCipher 4 分页解密逻辑
 
-`yichen-mac-wechat-dual-open` 的微信双开方法参考了：
-
-- [@koffuxu](https://x.com/koffuxu) — 原始教程 (2026-04)：[Mac 微信双开最完美方案](https://x.com/koffuxu/status/2043110831584690427)
-- [@MinLiBuilds](https://x.com/MinLiBuilds) — 独立验证 (2026-04)
-
 `yichen-grok-consult` 的隔离 Grok Build 搜索设计参考了：
 
 - [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search) — MIT 许可的公开参考；本仓库未复制其源码
@@ -157,11 +149,6 @@ codex plugin add yichen-grok-consult@yichen-skills
 
 - [`afar1/fieldtheory-cli`](https://github.com/afar1/fieldtheory-cli) — MIT 许可的可选外部运行时；本仓库未打包 Field Theory 源码或二进制
 - 所要求的 `graphql-only` 标识指用户自行维护的修改版，不是上游官方发布名称；该修改版未在本仓库分发
-
-`yichen-wecom-operations` 调用用户另行安装的企业微信官方 CLI：
-
-- [`WeComTeam/wecom-cli`](https://github.com/WecomTeam/wecom-cli) — MIT 许可的外部运行时；本仓库不打包上游源码、二进制、Bot 凭证或租户数据
-- 本地图片上传需要用户另行提供、暴露 `doc +doc_upload_image` 的可选 helper；该本地扩展未在本仓库分发，也不表述为上游官方能力
 
 `yichen-unified-search` 的 YouTube 搜索/筛选实现部分派生自：
 

@@ -2,7 +2,7 @@
 
 English · [中文](./README.zh.md)　|　[Website guides](https://yichen.ai/en/skills/) · [Installation](#installation) · [License](#license)
 
-**13 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. Start with [search](./yichen-unified-search/README.md) for a topic or [archive](./yichen-content-archive/SKILL.md) for a link you already have.
+**10 standalone skills and one Codex plugin** for creators and developers using Claude Code, Codex and other compatible agents. Start with [search](./yichen-unified-search/README.md) for a topic or [archive](./yichen-content-archive/SKILL.md) for a link you already have.
 
 > For personal learning, research and non-commercial personal use. Commercial use requires prior written permission. See the [license](./LICENSE).
 
@@ -25,8 +25,6 @@ English · [中文](./README.zh.md)　|　[Website guides](https://yichen.ai/en/
 | --- | --- | --- |
 | Find your chats, Favorites and Moments | [`yichen-wechat-local-vault`](./yichen-wechat-local-vault/README.md) | Covers data already synced to your computer. Supports macOS, [Windows](./yichen-wechat-local-vault/references/windows-live.md) and [offline snapshots](./yichen-wechat-local-vault/references/windows-snapshot.md). |
 | Look up WeCom messages and attachments | [`yichen-wecom-local-vault`](./yichen-wecom-local-vault/SKILL.md) | Read-only queries against authorized local WeCom 5.x snapshots on macOS. |
-| Manage WeCom documents, tasks and meetings | [`yichen-wecom-operations`](./yichen-wecom-operations/README.md) | Uses the official CLI with your organization's permissions. Checks targets before writes and never sends messages. |
-| Prepare a second copy of WeChat on Mac | [`yichen-mac-wechat-dual-open`](./yichen-mac-wechat-dual-open/SKILL.md) | You open the copy yourself. The agent never launches or controls WeChat. |
 | Search local QQ chats | [`yichen-qq-local-vault`](./yichen-qq-local-vault/README.md) | Read-only access to local macOS NTQQ data. |
 
 ### WeChat article research and archiving
@@ -37,7 +35,7 @@ English · [中文](./README.zh.md)　|　[Website guides](https://yichen.ai/en/
 npx skills add mcncarl/yichen-wechat-reader --skill yichen-wechat-reader
 ```
 
-Already have a history JSON file? [Count publication groups, articles and originals offline](./yichen-wechat-mp-batch-exporter/references/output-schema.md). For account archiving or API integration, compare the options below.
+For account archiving or API integration, compare the options below.
 
 | Bulk option | Best for | Next step |
 | --- | --- | --- |
@@ -52,7 +50,6 @@ Each option is independent. Existing TradeWinds access continues. The free reade
 | --- | --- | --- |
 | Save Markdown as an X Articles draft | [`x-article-draft-uploader`](./yichen-x-article-draft-uploader/README.md) | Supports covers, inline images and tables. Saves drafts only. Follow the pinned installation instructions. |
 | Share local memory across agents | [`yichen-agent-memory`](./yichen-agent-memory/SKILL.md) | Uses [Mote](https://github.com/mcncarl/Mote) to manage Markdown records and search indexes. |
-| ChatGPT Research & Code Collaboration | [`yichen-chatgpt`](./yichen-chatgpt/README.md) | Use ChatGPT Pro for web research, planning and review. Research needs no code tunnel. For code review, supply a [read-only runtime](./yichen-chatgpt/references/setup.md). Codex edits and tests locally. |
 
 ## Installation
 
@@ -79,7 +76,7 @@ Use only data you own or have permission to access. Check search results and AI 
 
 - Public search, access to private collections, external uploads and writes each require appropriate permission. Respect access controls, CAPTCHAs, rate limits, service terms, privacy policies and applicable laws.
 - Search terms and selected public URLs go to the chosen service. Confirm that you may upload media before using cloud transcription. For sensitive recordings, consider [local Whisper](./yichen-asr/references/providers.md).
-- Grok requests go to xAI. The repository excludes private runtimes, account settings and session data for the Codex and ChatGPT workflow.
+- Grok requests go to xAI.
 
 <details>
 <summary>What each search service receives</summary>
@@ -144,11 +141,6 @@ The WeChat database decryption approach in `yichen-wechat-local-vault` is adapte
   - License: MIT
   - Specifically: the frida hook method for `CCKeyDerivationPBKDF` key extraction and SQLCipher 4 page-level decryption logic
 
-The WeChat dual-open method in `yichen-mac-wechat-dual-open` is based on:
-
-- [@koffuxu](https://x.com/koffuxu) — original tutorial (2026-04): [Mac 微信双开最完美方案](https://x.com/koffuxu/status/2043110831584690427)
-- [@MinLiBuilds](https://x.com/MinLiBuilds) — independent confirmation (2026-04)
-
 The isolated Grok Build search design in `yichen-grok-consult` was informed by:
 
 - [`sudoHG/codex-grok-search`](https://github.com/sudoHG/codex-grok-search) — MIT-licensed public reference; no source code is vendored here
@@ -157,11 +149,6 @@ The X bookmark route in `yichen-bookmarks-export` calls:
 
 - [`afar1/fieldtheory-cli`](https://github.com/afar1/fieldtheory-cli) — MIT-licensed optional external runtime; no Field Theory source or binary is vendored here
 - The required `graphql-only` marker refers to a user-maintained modified build, not an official upstream release name; that build is not distributed by this repository
-
-`yichen-wecom-operations` calls the separately installed official WeCom CLI:
-
-- [`WeComTeam/wecom-cli`](https://github.com/WecomTeam/wecom-cli) — MIT-licensed external runtime; no upstream source, binary, Bot credential, or tenant data is vendored here
-- Local-image upload requires an optional user-provided helper exposing `doc +doc_upload_image`; that local extension is not distributed here or represented as an upstream feature
 
 The YouTube search/filter implementation in `yichen-unified-search` is derived in part from:
 
