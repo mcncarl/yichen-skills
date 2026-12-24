@@ -1,6 +1,6 @@
 interface:
-  display_name: "逸尘统一 ASR"
-  short_description: "唯一转写入口：StepFun、豆包与本地 Whisper，含引擎偏好、字幕及粗剪路由"
+  display_name: "逸尘语音转写"
+  short_description: "把音视频转成文字、时间戳或字幕，可选 StepFun、豆包或本机免费的 Whisper"
   default_prompt: "Use $yichen-asr to transcribe this local audio or video with the right StepFun, Doubao or local Whisper backend while preserving provider and billing safety."
 policy:
   allow_implicit_invocation: true

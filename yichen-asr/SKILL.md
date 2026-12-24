@@ -1,11 +1,11 @@
 ---
 name: yichen-asr
-description: 逸尘自用的唯一音视频转写入口，统一管理 StepFun Step ASR、火山引擎豆包 ASR 与本地 Whisper 三个后端：纯文本转写按参数、已保存的引擎偏好、默认 StepFun 的顺序选择引擎并处理首次选择提示；时间戳、SRT 字幕与口播粗剪转写在 Step 国内站与豆包之间按输出需求、安全边界和可用状态路由；另含转写前体检。适用于已下载的音视频、会议录音和长音频重新识别。用户说用 Step 转写、只用 step、stepaudio-2.5-asr、用豆包或火山转写、用本地 Whisper 免费转写、设置转写引擎，或点名 step-asr、volc-asr、yichen-asr 时使用；用户明确指定服务商时不得静默切换。Use when a local audio or video file needs transcription, timestamps or subtitles, or when the user names $yichen-asr, $step-asr or $volc-asr.
+description: 把电脑上的音频、视频转成文字、逐字时间戳或 SRT 字幕，也能做口播粗剪和转写前体检。可选 StepFun、豆包（火山引擎）或本机免费的 Whisper，没选过时先问一次。适用于已下载的音视频、会议录音和长音频重新识别。用户说转文字、出字幕、用 Step 转写、只用 step、stepaudio-2.5-asr、用豆包或火山转写、用本地 Whisper 免费转写、设置转写引擎，或点名 step-asr、volc-asr、yichen-asr 时使用；用户明确指定服务商时不得静默切换。Use when a local audio or video file needs transcription, timestamps or subtitles, or when the user names $yichen-asr, $step-asr or $volc-asr.
 ---
 
-# 逸尘统一 ASR
+# 逸尘语音转写
 
-本 Skill 是转写的唯一入口：Step ASR 与豆包 ASR 的执行器路由、本地 Whisper 后端和引擎偏好都在这里。原 `step-asr`、`volc-asr` 已并入；豆包执行器随本 Skill 发布在 `scripts/backends/`，Step 执行器由用户自行配置。
+支持三种引擎：StepFun Step ASR、火山引擎豆包 ASR 和本地 Whisper。怎么选引擎、怎么出字幕、失败了怎么办，都写在下面。豆包执行器随本 Skill 发布在 `scripts/backends/`，Step 执行器由用户自行配置。以前的 `step-asr`、`volc-asr` 已经并入这里。
 
 | 用途 | 脚本（在 `~/.agents/skills/yichen-asr/scripts/` 下） |
 |---|---|
