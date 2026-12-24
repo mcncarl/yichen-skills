@@ -89,3 +89,4 @@ plugins/yichen-grok-consult/**/grok-home/
 
 # Local notes and extras
 .write_test.txt
+HANDOFF.md

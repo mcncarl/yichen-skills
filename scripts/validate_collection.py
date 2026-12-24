@@ -15,6 +15,8 @@ READMES = {"README.md": "standalone skills", "README.zh.md": "个独立 Skill"}
 RESEARCH = "https://github.com/mcncarl/yichen-research-skill"
 RETIRED = ("yichen-unified-search", "yichen-web-research", "yichen-chatgpt", "yichen-mac-wechat-dual-open",
            "yichen-wecom-operations", "yichen-wechat-mp-batch-exporter")
+# Old addresses that people still open. GitHub cannot redirect a folder, so each keeps one short notice.
+NOTICES = ("yichen-jianying-edit", "yichen-unified-search", "yichen-wechat-mp-batch-exporter")
 # Rules that keep each companion inside its own job.
 MEDIA = {
     "yichen-content-archive": ("--from", "--preview", "书面授权"),
@@ -47,7 +49,7 @@ class Collection(unittest.TestCase):
 
     def test_retired_entries_are_only_mentioned_as_history(self):
         for folder in RETIRED:
-            self.assertFalse((ROOT / folder).exists(), folder)
+            self.assertEqual((ROOT / folder).exists(), folder in NOTICES, folder)
         allowed = {ROOT / name for name in READMES} | {ROOT / "THIRD_PARTY_NOTICES.md", Path(__file__).resolve()}
         for path in ROOT.rglob("*"):
             if (path.suffix not in {".md", ".py", ".mjs", ".json", ".yaml", ".yml"} or path in allowed
@@ -56,6 +58,18 @@ class Collection(unittest.TestCase):
             text = read(path)
             for folder in RETIRED:
                 self.assertNotRegex(text, rf"(?<![\w-]){folder}(?![\w-])", str(path))
+
+    def test_notices_hold_one_short_page_and_nothing_to_install(self):
+        for folder in NOTICES:
+            self.assertEqual([path.name for path in (ROOT / folder).iterdir()], ["README.md"], folder)
+            text = read(ROOT / folder / "README.md")
+            self.assertLess(len(text), 600, folder)
+            self.assertIn("已下架", text.splitlines()[0])
+            self.assertRegex(text, r"https://(?:yichen\.ai|github\.com/mcncarl)/")
+
+    def test_public_descriptions_address_the_reader(self):
+        for path in ROOT.glob("**/SKILL.md"):
+            self.assertNotRegex(read(path).split("---", 2)[1], "自用", str(path))
 
     def test_companions_keep_their_boundaries(self):
         for name, required in MEDIA.items():
