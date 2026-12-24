@@ -65,8 +65,7 @@ class Collection(unittest.TestCase):
             text = read(ROOT / folder / "README.md")
             self.assertLess(len(text), 600, folder)
             self.assertIn("已下架", text.splitlines()[0])
-            # The first page is a plain notice. It names no product and points nowhere.
-            self.assertEqual(bool(re.search(r"https?://", text)), folder != NOTICES[0], folder)
+            self.assertRegex(text, r"https://(?:yichen\.ai|github\.com/mcncarl)/")
 
     def test_public_descriptions_address_the_reader(self):
         for path in ROOT.glob("**/SKILL.md"):
