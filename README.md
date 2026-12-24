@@ -31,6 +31,12 @@ Install any of the four companions separately as needed. Research works without 
 | Transcribe a recording or video | [`yichen-asr`](./yichen-asr/SKILL.md) | Text, timestamps or subtitles depending on the engine. Supports local Whisper, Doubao and separately configured Step executors. Content Archive can invoke Whisper or StepFun on request. |
 | Search X with your own Grok account | [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.md) plugin | Off by default. It searches only when you ask for Grok by name, and can also give a second opinion. Research disables Grok X search in `--commercial` mode. |
 
+**To keep your favorites together with their content, one install is enough.** The [standalone Content Archive](https://github.com/mcncarl/yichen-content-archive) exports your favorites, saves what they point to and searches it, so you can skip the first two companions above. It has the same name as the one in this collection and replaces it. A library you already have keeps working.
+
+```bash
+npx skills add mcncarl/yichen-content-archive
+```
+
 ### WeChat, WeCom and QQ
 
 | Task | Skill | Scope |

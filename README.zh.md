@@ -31,6 +31,12 @@ npx skills add mcncarl/yichen-research-skill
 | 转写录音或视频 | [`yichen-asr`](./yichen-asr/SKILL.md) | 按所选引擎生成文字、时间戳或字幕。支持本地 Whisper、豆包和另配的 Step 执行器。内容归档可按需调用 Whisper 或 StepFun。 |
 | 用自己的 Grok 账号搜 X | [`yichen-grok-consult`](./plugins/yichen-grok-consult/README.zh.md) 插件 | 默认关闭，点名用 Grok 时才搜索。也可以让 Grok 给第二意见。Research 的 `--commercial` 模式禁用 Grok 搜 X。 |
 
+**想把收藏连内容一起存下来，装一个就够。** [内容归档独立版](https://github.com/mcncarl/yichen-content-archive)把导出收藏、保存内容和搜索放在了一起，不用再装上表的前两个。它和合集里的内容归档同名，装上会直接替换，以前存的资料库接着用。
+
+```bash
+npx skills add mcncarl/yichen-content-archive
+```
+
 ### 微信、企业微信与 QQ
 
 | 想做什么 | Skill | 适用范围 |
